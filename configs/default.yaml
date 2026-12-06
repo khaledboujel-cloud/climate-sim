@@ -1,0 +1,36 @@
+# WeatherBench 2, 5.625 degree (64x32), 6-hourly ERA5.
+# The official WB2 evaluation year is 2020; it is the test year here.
+data:
+  path: data/processed/wb2_64x32_2010_2020.nc
+  reference_dir: data/reference
+  variables: [t2m, msl, u10, v10, z500, t850, tp6]
+  static_variables: [lsm, z_surface]
+  train_years: [2010, 2017]
+  val_years: [2018, 2019]
+  test_years: [2020, 2020]
+  batch_size: 32
+  num_workers: 0
+
+model:
+  base_channels: 24
+  depth: 3
+  dropout: 0.10
+  periodic_longitude: true
+
+train:
+  seed: 42
+  # CPU-only run. The README records the actual hardware and wall time.
+  epochs: 14
+  lr: 0.001
+  weight_decay: 0.0001
+  patience: 5
+  num_threads: 14
+  grad_clip: 1.0
+  rollout_steps: 1
+
+eval:
+  lead_steps: 12
+  ensemble_members: 8
+  # CRPS is evaluated on every fourth test state to bound CPU time.
+  ensemble_stride: 4
+  batch_size: 64

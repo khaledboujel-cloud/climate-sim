@@ -1,0 +1,218 @@
+{
+  "checkpoint": "checkpoints\\climatesim.pt",
+  "parameters": 1763815,
+  "best_epoch": 13,
+  "best_val_loss": 0.03145179650725547,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.063802,
+      "val_loss": 0.046836,
+      "lr": 0.001
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.041891,
+      "val_loss": 0.040937,
+      "lr": 0.001
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.037805,
+      "val_loss": 0.038021,
+      "lr": 0.001
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.035876,
+      "val_loss": 0.03609,
+      "lr": 0.001
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.034424,
+      "val_loss": 0.035213,
+      "lr": 0.001
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.033353,
+      "val_loss": 0.034184,
+      "lr": 0.001
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.032628,
+      "val_loss": 0.034075,
+      "lr": 0.001
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.031974,
+      "val_loss": 0.033092,
+      "lr": 0.001
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.031438,
+      "val_loss": 0.033422,
+      "lr": 0.001
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.031023,
+      "val_loss": 0.032187,
+      "lr": 0.001
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.030654,
+      "val_loss": 0.031923,
+      "lr": 0.001
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.03029,
+      "val_loss": 0.031741,
+      "lr": 0.001
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.030018,
+      "val_loss": 0.031452,
+      "lr": 0.001
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.029699,
+      "val_loss": 0.031705,
+      "lr": 0.001
+    }
+  ],
+  "data": {
+    "variables": [
+      "t2m",
+      "msl",
+      "u10",
+      "v10",
+      "z500",
+      "t850",
+      "tp6"
+    ],
+    "static_variables": [
+      "lsm",
+      "z_surface"
+    ],
+    "times": 16072,
+    "latitude": [
+      -87.1875,
+      87.1875
+    ],
+    "longitude": [
+      0.0,
+      354.375
+    ],
+    "splits": {
+      "train": {
+        "years": [
+          2010,
+          2017
+        ],
+        "samples": 11687,
+        "first_index": 0,
+        "last_index": 11686
+      },
+      "val": {
+        "years": [
+          2018,
+          2019
+        ],
+        "samples": 2919,
+        "first_index": 11688,
+        "last_index": 14606
+      },
+      "test": {
+        "years": [
+          2020,
+          2020
+        ],
+        "samples": 1463,
+        "first_index": 14608,
+        "last_index": 16070
+      }
+    },
+    "mean": {
+      "t2m": 287.695068359375,
+      "msl": 101142.1875,
+      "u10": -0.3856094479560852,
+      "v10": 0.19528253376483917,
+      "z500": 55567.63671875,
+      "t850": 281.3434753417969,
+      "tp6": 0.0007418696768581867
+    },
+    "std": {
+      "t2m": 15.153475761413574,
+      "msl": 1115.11083984375,
+      "u10": 5.0980634689331055,
+      "v10": 4.130990982055664,
+      "z500": 2740.720947265625,
+      "t850": 12.220590591430664,
+      "tp6": 0.001410402124747634
+    }
+  },
+  "config": {
+    "data": {
+      "path": "data\\processed\\wb2_64x32_2010_2020.nc",
+      "reference_dir": "data\\reference",
+      "variables": [
+        "t2m",
+        "msl",
+        "u10",
+        "v10",
+        "z500",
+        "t850",
+        "tp6"
+      ],
+      "static_variables": [
+        "lsm",
+        "z_surface"
+      ],
+      "train_years": [
+        2010,
+        2017
+      ],
+      "val_years": [
+        2018,
+        2019
+      ],
+      "test_years": [
+        2020,
+        2020
+      ],
+      "batch_size": 32,
+      "num_workers": 0
+    },
+    "model": {
+      "base_channels": 24,
+      "depth": 3,
+      "dropout": 0.1,
+      "periodic_longitude": true
+    },
+    "train": {
+      "seed": 42,
+      "epochs": 14,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "patience": 5,
+      "num_threads": 14,
+      "grad_clip": 1.0,
+      "rollout_steps": 1
+    },
+    "eval": {
+      "lead_steps": 12,
+      "ensemble_members": 8,
+      "ensemble_stride": 4,
+      "batch_size": 64
+    }
+  }
+}

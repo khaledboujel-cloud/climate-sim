@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Downloaded ERA5/WeatherBench 2 data and reference NetCDF files
+/data/
+*.nc
+*.npy
+*.npz
+
+# Model checkpoints are generated artefacts, not source
+/checkpoints/
+/models/
+*.pt
+*.pth
+
+# Local logs; reports with results are tracked explicitly
+*.log
+reports/scratch/
