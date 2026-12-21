@@ -2,51 +2,37 @@
 
 ## 0.1.0 — 2026-12-06
 
-### Ajouté
+### Added
 
-- Téléchargement borné WeatherBench 2 / ERA5 5,625°, 2010–2020, avec
-  acceptation explicite de la licence.
-- Découpage temporel strict entraînement/validation/test, normalisation et
-  climatologie calculées sur l'entraînement uniquement.
-- Baselines persistance, climatologie saisonnière et régression linéaire
-  locale par cellule.
-- U-Net déterministe avec longitude périodique, latitude répliquée,
-  pondération par la latitude et sortie résiduelle.
-- Entraînement 1 pas et support d'un rollout multi-pas (`train.rollout_steps`).
-- Évaluation 2020 : RMSE et ACC par variable et échéance, comparaison aux
-  baselines et aux fichiers de référence WeatherBench 2.
-- Diagnostics probabilistes : ensemble de perturbations initiales avec CRPS
-  et rapport dispersion/erreur ; sonde MC-dropout à 6 h.
-- Sonde de stabilité 30 jours : croissance de l'erreur, dérive de moyenne
-  globale et bornes physiques.
-- Tests synthétiques pour les splits, la normalisation, les métriques, le
-  padding sphérique, la loss, le rollout et le rapport.
-- CI GitHub Actions, ruff, README, carte de modèle, journal d'expériences.
+- Bounded WeatherBench 2 / ERA5 5.625° download, 2010–2020, with explicit licence acceptance.
+- Strict temporal train/validation/test split; normalisation and climatology computed on training data only.
+- Persistence, seasonal climatology and pointwise local linear regression baselines.
+- Deterministic U-Net with periodic longitude padding, replicated latitude padding, latitude weighting and residual output.
+- Single-step training and support for multi-step rollout (`train.rollout_steps`).
+- 2020 evaluation: RMSE and ACC per variable and lead time, comparison with baselines and WeatherBench 2 reference files.
+- Probabilistic diagnostics: initial-condition perturbation ensemble with CRPS and spread/error ratio; MC-dropout probe at 6 h.
+- 30-day stability probe: error growth, global-mean drift and physical bounds.
+- Synthetic tests for splits, normalisation, metrics, spherical padding, loss, rollout and report generation.
+- GitHub Actions CI, ruff, README, model card, experiment log.
+- Static French showcase site in `site/`, generated from the JSON reports (`scripts/export_site_data.py`) and deployed to GitHub Pages.
 
-### Explicitement non revendiqué
+### Explicitly not claimed
 
-- Prévision opérationnelle, alertes ou décisions de sécurité.
-- Projection climatique, scénario CMIP6 ou généralisation à un climat plus
-  chaud.
-- Ensemble probabiliste calibré, diffusion ou assimilation de données.
-- Descente d'échelle, tableau de bord web ou animation interactive.
+- Operational forecasting, alerts or safety decisions.
+- Climate projection, CMIP6 scenarios or generalisation to a warmer climate.
+- Calibrated probabilistic ensemble, diffusion or data assimilation.
+- Downscaling or interactive forecast maps.
 
-### Résultats du run 0.1.0
+### Results of the 0.1.0 run
 
-- 6 h : U-Net devant les trois baselines sur les sept variables.
-- 72 h : U-Net devant la persistance sur 5/7 variables ; pertes documentées
-  sur `t2m` et `tp6`. La régression linéaire locale reste devant le U-Net sur
-  `t2m`, `u10`, `v10` et `tp6` ; la climatologie saisonnière reste devant sur
-  5/7 variables.
-- Rollout 30 jours : divergence physiquement non plausible, rapportée comme
-  échec de stabilité.
-- Détails régénérés dans le [README](README.md) et
-  [reports/eval.md](reports/eval.md).
+- 6 h: U-Net ahead of the three baselines on all seven variables.
+- 72 h: U-Net ahead of persistence on 5/7 variables; documented losses on `t2m` and `tp6`. Local linear regression remains ahead of the U-Net on `t2m`, `u10`, `v10` and `tp6`; seasonal climatology remains ahead on 5/7 variables.
+- 30-day rollout: physically implausible divergence, reported as a stability failure.
+- Details regenerated in the [README](README.md) and [reports/eval.md](reports/eval.md).
 
-### Limites connues
+### Known limitations
 
-- Une seule graine, une seule résolution et un seul run principal.
-- Les extrêmes sont lissés : ratio d'amplitude 0,83 (`t2m`) et 0,71 (`z500`)
-  dans l'audit des queues.
-- Les rollouts longs dérivent ; le diagnostic le documente sans le corriger.
-- Les poids ne sont pas distribués dans le dépôt.
+- One seed, one resolution and one main run.
+- Extremes are smoothed: amplitude ratio 0.83 (`t2m`) and 0.71 (`z500`) in the tail audit.
+- Long rollouts drift; the diagnostic documents it without fixing it.
+- Weights are not distributed in the repository.

@@ -34,10 +34,10 @@ def _change(baseline: float | None, model: float | None) -> str:
 
 def _comparison(name: str, count: int, total: int) -> str:
     if count == 0:
-        return f"{name} n'est pas meilleure que le U-Net"
+        return f"{name} is not better than the U-Net"
     if count == total:
-        return f"{name} reste meilleure sur toutes les variables"
-    return f"{name} reste meilleure sur {count}/{total} variables"
+        return f"{name} remains better on every variable"
+    return f"{name} remains better on {count}/{total} variables"
 
 
 def render(
@@ -50,16 +50,16 @@ def render(
     first, last = 0, len(leads) - 1
     methods = evaluation["methods"]
     lines = [
-        f"**Entraînement** : {training['parameters']:,} paramètres, meilleure "
-        f"époque {training['best_epoch']}, loss de validation "
-        f"`{training['best_val_loss']:.6f}`. Test 2020 : "
-        f"{evaluation['test_samples']} états initiaux, {len(variables)} variables, "
-        f"{leads[0]} h → {leads[last]} h.",
+        f"**Training**: {training['parameters']:,} parameters, best epoch "
+        f"{training['best_epoch']}, validation loss "
+        f"`{training['best_val_loss']:.6f}`. 2020 test set: "
+        f"{evaluation['test_samples']} initial states, {len(variables)} variables, "
+        f"{leads[first]} h → {leads[last]} h.",
         "",
-        f"### RMSE à {leads[first]} h et {leads[last]} h",
+        f"### RMSE at {leads[first]} h and {leads[last]} h",
         "",
-        f"| Variable | persistance {leads[first]} h | U-Net {leads[first]} h "
-        f"| persistance {leads[last]} h | U-Net {leads[last]} h | Δ vs persistance |",
+        f"| Variable | persistence {leads[first]} h | U-Net {leads[first]} h "
+        f"| persistence {leads[last]} h | U-Net {leads[last]} h | Δ vs persistence |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for i, variable in enumerate(variables):
@@ -94,19 +94,19 @@ def render(
         for i in range(len(variables))
     )
     climatology_phrase = _comparison(
-        "La climatologie saisonnière", climatology_better, len(variables)
+        "Seasonal climatology", climatology_better, len(variables)
     )
-    linear_phrase = _comparison("la régression linéaire locale", linear_better, len(variables))
+    linear_phrase = _comparison("local linear regression", linear_better, len(variables))
     lines += [
         "",
-        f"À {leads[last]} h, le U-Net bat la persistance sur **{better}/{len(variables)}** "
-        f"variables. {climatology_phrase} et {linear_phrase} à cette échéance. Les "
-        "variables où le U-Net perd sont conservées et le tableau complet des "
-        "baselines est dans [reports/eval.md](reports/eval.md).",
+        f"At {leads[last]} h, the U-Net beats persistence on **{better}/{len(variables)}** "
+        f"variables. {climatology_phrase}, and {linear_phrase} at this lead time. "
+        "Variables where the U-Net loses are kept, and the full baseline table is in "
+        "[reports/eval.md](reports/eval.md).",
         "",
-        "### Contrôle probabiliste à 72 h",
+        f"### Probabilistic check at {leads[last]} h",
         "",
-        "| Variable | CRPS ensemble | dispersion / RMSE |",
+        "| Variable | Ensemble CRPS | spread / RMSE |",
         "| --- | ---: | ---: |",
     ]
     ensemble = evaluation["ensemble"]
@@ -117,27 +117,27 @@ def render(
         )
     lines += [
         "",
-        f"Ensemble de {ensemble['members']} membres sur {ensemble['samples']} états "
-        f"(un sur {ensemble['stride']}) avec des perturbations initiales lissées ; "
-        "diagnostic non calibré, pas une prévision d'ensemble opérationnelle.",
+        f"{ensemble['members']}-member ensemble over {ensemble['samples']} states "
+        f"(one in {ensemble['stride']}) with smoothed initial perturbations; an "
+        "uncalibrated diagnostic, not an operational ensemble forecast.",
         "",
-        "### Stabilité à 30 jours",
+        "### 30-day stability",
         "",
-        f"- Valeurs finies : **{rollout['finite']}** ; physiquement plausible : "
-        f"**{rollout.get('plausible', 'n/a')}** ; plage globale de `t2m` : "
+        f"- Finite values: **{rollout['finite']}**; physically plausible: "
+        f"**{rollout.get('plausible', 'n/a')}**; global `t2m` range: "
         f"**{rollout['t2m_min']:.1f}–{rollout['t2m_max']:.1f} K**.",
-        f"- Verdict : {rollout['verdict']}.",
-        f"- RMSE à 30 jours (`t2m`) : U-Net "
-        f"`{rollout['final_day_rmse_unet']['t2m']:.2f} K`, persistance "
+        f"- Verdict: {rollout['verdict']}.",
+        f"- 30-day RMSE (`t2m`): U-Net "
+        f"`{rollout['final_day_rmse_unet']['t2m']:.2f} K`, persistence "
         f"`{rollout['final_day_rmse_persistence']['t2m']:.2f} K`.",
-        f"- RMSE à 30 jours (`z500`) : U-Net "
-        f"`{rollout['final_day_rmse_unet']['z500']:.1f} m² s⁻²`, persistance "
+        f"- 30-day RMSE (`z500`): U-Net "
+        f"`{rollout['final_day_rmse_unet']['z500']:.1f} m² s⁻²`, persistence "
         f"`{rollout['final_day_rmse_persistence']['z500']:.1f} m² s⁻²`.",
-        "- Un rollout fini, même physiquement non plausible, n'est pas une preuve de "
-        "stabilité climatique ; la dérive et les biais de la dernière semaine sont dans "
+        "- A finite rollout, even a physically implausible one, is not evidence of "
+        "climate stability; the drift and final-week biases are in "
         "[reports/rollout.md](reports/rollout.md).",
         "",
-        "Scores détaillés, courbes et cartes : [reports/eval.md](reports/eval.md), "
+        "Detailed scores, curves and maps: [reports/eval.md](reports/eval.md), "
         "[reports/rollout.md](reports/rollout.md), `reports/figures/`.",
     ]
     return "\n".join(lines)

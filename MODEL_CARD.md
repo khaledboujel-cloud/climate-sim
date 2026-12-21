@@ -1,105 +1,72 @@
-# Carte de modèle — ClimateSim U-Net 64×32
+# Model card — ClimateSim U-Net 64×32
 
-## Identité
+## Identity
 
-- **Nom** : ClimateSim deterministic U-Net
-- **Version du code** : 0.1.0 (2026-12-06)
-- **Tâche** : prévision déterministe du pas suivant (6 h) puis rollout
-  autoregressif à court terme (72 h documenté, 30 jours en diagnostic).
-- **Résolution** : grille équiangulaire 64×32, soit 5,625° ; pôles exclus.
-- **Variables** : `t2m`, `msl`, `u10`, `v10`, `z500`, `t850`, `tp6`.
-- **Paramètres** : environ 1,7 million.
-- **Poids** : non versionnés (artefact généré, ignoré par Git). Le checkpoint
-  est reproductible avec la configuration et la graine documentées.
+- **Name**: ClimateSim deterministic U-Net
+- **Code version**: 0.1.0 (2026-12-06)
+- **Task**: deterministic next-step (6 h) forecasting followed by autoregressive short-range rollout (72 h documented, 30 days as a diagnostic).
+- **Resolution**: 64×32 equiangular grid, i.e. 5.625°; poles excluded.
+- **Variables**: `t2m`, `msl`, `u10`, `v10`, `z500`, `t850`, `tp6`.
+- **Parameters**: about 1.7 million.
+- **Weights**: not versioned (generated artefact, ignored by Git). The checkpoint is reproducible with the documented configuration and seed.
 
-## Usage prévu
+## Intended use
 
-- Recherche et apprentissage : comparer des architectures de prévision
-  atmosphérique à basse résolution.
-- Reproduction d'un pipeline complet : données, baselines, entraînement,
-  évaluation pondérée par la latitude, incertitude et stabilité.
-- Étude de la dégradation d'un modèle déterministe en rollout.
+- Research and learning: comparing atmospheric forecasting architectures at low resolution.
+- Reproducing a complete pipeline: data, baselines, training, latitude-weighted evaluation, uncertainty and stability.
+- Studying how a deterministic model degrades under rollout.
 
-## Usage hors périmètre
+## Out-of-scope use
 
-- Prévisions officielles, alertes météo, sécurité des personnes ou des biens.
-- Décisions agricoles, énergétiques, aéronautiques ou maritimes.
-- Projections climatiques, scénarios CMIP6, attribution du réchauffement.
-- Prévision régionale ou locale : la grille est trop grossière ; aucune
-  descente d'échelle n'est incluse.
-- Prévision d'extrêmes, de cyclones tropicaux ou de phénomènes convectifs :
-  aucune évaluation dédiée n'est fournie et le modèle a tendance à lisser.
-- Assimilation de données opérationnelle : le modèle part d'un état ERA5
-  parfait, pas d'observations.
+- Official forecasts, weather alerts, safety of people or property.
+- Agricultural, energy, aviation or maritime decisions.
+- Climate projections, CMIP6 scenarios, attribution of warming.
+- Regional or local forecasting: the grid is too coarse; no downscaling is included.
+- Forecasting extremes, tropical cyclones or convective phenomena: no dedicated evaluation is provided and the model tends to smooth.
+- Operational data assimilation: the model starts from a perfect ERA5 state, not from observations.
 
-## Données d'entraînement
+## Training data
 
-- ERA5 via WeatherBench 2, 6-horaire, 5,625°, 2010–2020.
-- Entraînement 2010–2017 ; validation 2018–2019 ; test 2020.
-- Normalisation et climatologie calculées uniquement sur l'entraînement.
-- Champs statiques : masque terre-mer et géopotentiel de surface.
-- Licence : données Copernicus/ERA5 ; voir [docs/data.md](docs/data.md).
+- ERA5 via WeatherBench 2, 6-hourly, 5.625°, 2010–2020.
+- Training 2010–2017; validation 2018–2019; test 2020.
+- Normalisation and climatology computed on the training set only.
+- Static fields: land–sea mask and surface geopotential.
+- Licence: Copernicus/ERA5 data; see [docs/data.md](docs/data.md).
 
-Les données ne sont pas redistribuées. Le script de téléchargement exige une
-acceptation explicite de la licence.
+Data are not redistributed. The download script requires explicit licence acceptance.
 
-## Évaluation
+## Evaluation
 
-Le test 2020 est disjoint et n'a servi ni à l'entraînement ni à la sélection.
-Les scores sont pondérés par `cos(latitude)` et calculés par variable et par
-échéance de 6 h à 72 h. Les références publiques WeatherBench 2 sont affichées
-comme contexte, avec une réserve sur les heures d'initialisation.
+The 2020 test set is disjoint and was used neither for training nor for selection. Scores are weighted by `cos(latitude)` and computed per variable and per lead time from 6 h to 72 h. Public WeatherBench 2 references are shown as context, with a caveat about initialisation hours.
 
-Voir le bloc de résultats du [README](README.md#résultats-régénérés-par-script),
-[reports/eval.md](reports/eval.md) et [reports/rollout.md](reports/rollout.md).
-Les chiffres ne sont pas recopiés ici pour éviter qu'ils divergent du JSON
-source ; `scripts/render_readme.py` régénère le résumé.
+See the results block of the [README](README.md#results-regenerated-by-script), [reports/eval.md](reports/eval.md) and [reports/rollout.md](reports/rollout.md). Numbers are not copied here so they cannot drift from the JSON source; `scripts/render_readme.py` regenerates the summary.
 
-## Incertitude
+## Uncertainty
 
-Deux diagnostics seulement :
+Two diagnostics only:
 
-1. **Perturbations initiales** : bruit gaussien lissé, à 0,10 écart-type
-   d'entraînement, 8 membres, CRPS et rapport dispersion/erreur.
-2. **MC-dropout** : sonde d'incertitude épistémique à 6 h.
+1. **Initial-condition perturbations**: smoothed Gaussian noise at 0.10 training standard deviation, 8 members, CRPS and spread/error ratio.
+2. **MC-dropout**: epistemic uncertainty probe at 6 h.
 
-Aucun des deux n'est un ensemble opérationnel calibré. Le second ne représente
-pas l'incertitude chaotique des conditions initiales. Les rapports
-dispersion/erreur sont rapportés sans correction de calibration.
+Neither is a calibrated operational ensemble. The second does not represent chaotic initial-condition uncertainty. Spread/error ratios are reported without calibration correction.
 
-## Limites connues
+## Known limitations
 
-- Un seul pas d'entraînement pour le run principal ; le rollout multi-pas est
-  disponible mais n'a pas été validé à grande échelle.
-- Une seule graine et une seule résolution ; pas d'intervalles de confiance
-  sur les scores.
-- Aucune contrainte de conservation de la masse ou de l'énergie. La
-  précipitation est seulement bornée à zéro pendant l'évaluation.
-- Pas de couplage océan, de forçage radiatif, d'aérosols, de chimie ou de
-  cycle du carbone : ce n'est pas un modèle climatique.
-- La dérive en rollout long est un résultat attendu, pas un bug corrigé :
-  le rollout 30 jours documenté diverge physiquement (plage `t2m` non
-  plausible). À 72 h, le modèle perd contre la persistance sur `t2m` et `tp6`,
-  la régression linéaire locale reste meilleure sur `t2m`, `u10`, `v10` et
-  `tp6`, et la climatologie saisonnière reste meilleure sur 5/7 variables.
-- Le modèle apprend les biais d'ERA5 et la période 2010–2017 ; il n'est pas
-  validé sur un climat plus chaud.
-- L'audit des extrêmes est global et grossier : pas de catalogue de cyclones
-  ou de vagues de chaleur, et le spectre zonal est un diagnostic visuel non
-  calibré, pas une mesure de turbulence.
+- A single training step for the main run; multi-step rollout is available but has not been validated at scale.
+- One seed and one resolution; no confidence intervals on scores.
+- No mass or energy conservation constraint. Precipitation is only clipped at zero during evaluation.
+- No ocean coupling, radiative forcing, aerosols, chemistry or carbon cycle: this is not a climate model.
+- Long-rollout drift is an expected result, not a fixed bug: the documented 30-day rollout diverges physically (`t2m` range is not plausible). At 72 h the model loses to persistence on `t2m` and `tp6`, local linear regression is still better on `t2m`, `u10`, `v10` and `tp6`, and seasonal climatology remains better on 5/7 variables.
+- The model learns ERA5 biases and the 2010–2017 period; it is not validated on a warmer climate.
+- The extreme-anomaly audit is global and coarse: no cyclone or heatwave catalogue, and the zonal spectrum is an uncalibrated visual diagnostic, not a turbulence measurement.
 
-## Considérations éthiques et environnementales
+## Ethical and environmental considerations
 
-- Ne pas présenter les sorties comme des prévisions officielles ou des
-  projections du GIEC.
-- Toujours afficher l'incertitude et la résolution grossière.
-- Le calcul est volontairement petit (CPU) ; les coûts et le matériel sont
-  documentés dans le [journal d'expériences](docs/experiments.md).
-- Les données et checkpoints ne doivent pas être commités ; utiliser un lien
-  de téléchargement ou Git LFS si un partage est nécessaire.
+- Do not present outputs as official forecasts or IPCC projections.
+- Always display uncertainty and the coarse resolution.
+- Compute is deliberately small (CPU); costs and hardware are documented in the [experiment log](docs/experiments.md).
+- Data and checkpoints must not be committed; use a download link or Git LFS if sharing is needed.
 
 ## Licence
 
-Code MIT. Les poids, s'ils sont publiés, doivent être accompagnés de cette
-carte de modèle et de la licence des données utilisées. Les données ERA5 ne
-sont pas couvertes par la licence MIT du code.
+Code under MIT. Weights, if published, must be accompanied by this model card and the licence of the data used. ERA5 data are not covered by the MIT licence of the code.

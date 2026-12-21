@@ -1,109 +1,85 @@
-# Données : WeatherBench 2 / ERA5 à 5,625°
+# Data: WeatherBench 2 / ERA5 at 5.625°
 
 ## Source
 
-- **Réanalyse** : ERA5 (Copernicus Climate Change Service), distribuée par
-  WeatherBench 2.
-- **Objet GCS** :
+- **Reanalysis**: ERA5 (Copernicus Climate Change Service), distributed through WeatherBench 2.
+- **GCS object**:
   `gs://weatherbench2/datasets/era5/1959-2023_01_10-6h-64x32_equiangular_conservative.zarr`
-- **Scores de référence publics** :
-  `gs://weatherbench2/benchmark_results/` (fichiers `*_vs_era5_64x32_2020.nc`).
-- **Licence ERA5** : <https://cds.climate.copernicus.eu/licences>. Vérifier la
-  licence et les conditions d'attribution avant tout usage, y compris
-  commercial.
-- **Article** : Rasp et al., *WeatherBench 2: A Benchmark for the Next
-  Generation of Data-Driven Global Weather Models*, JAMES, 2024,
-  <https://doi.org/10.1029/2023MS004019>.
+- **Public reference scores**:
+  `gs://weatherbench2/benchmark_results/` (files `*_vs_era5_64x32_2020.nc`).
+- **ERA5 licence**: <https://cds.climate.copernicus.eu/licences>. Check the licence and attribution terms before any use, including commercial use.
+- **Paper**: Rasp et al., *WeatherBench 2: A Benchmark for the Next Generation of Data-Driven Global Weather Models*, JAMES, 2024, <https://doi.org/10.1029/2023MS004019>.
 
-## Sous-ensemble téléchargé
+## Downloaded subset
 
-`scripts/download_wb2.py --accept-license` télécharge uniquement 2010–2020,
-à 6 h, sur la grille 64×32. Le fichier produit fait environ 0,9 Go et n'est
-pas versionné.
+`scripts/download_wb2.py --accept-license` downloads only 2010–2020, 6-hourly, on the 64×32 grid. The resulting file is about 0.9 GB and is not versioned.
 
-| Propriété | Valeur |
+| Property | Value |
 | --- | --- |
-| Grille | 64 longitudes × 32 latitudes, 5,625° |
-| Latitude | -87,1875° à 87,1875° ; pôles exclus |
-| Longitude | 0° à 354,375°, périodique |
-| Temps | 2010-01-01 00:00 → 2020-12-31 18:00, pas de 6 h |
-| Échantillons | 16 072 pas de temps |
-| Canaux dynamiques | 7 |
-| Canaux statiques | 2 |
+| Grid | 64 longitudes × 32 latitudes, 5.625° |
+| Latitude | -87.1875° to 87.1875°; poles excluded |
+| Longitude | 0° to 354.375°, periodic |
+| Time | 2010-01-01 00:00 → 2020-12-31 18:00, 6 h step |
+| Samples | 16,072 time steps |
+| Dynamic channels | 7 |
+| Static channels | 2 |
 
-### Variables dynamiques
+### Dynamic variables
 
-| Nom | Description | Unité native |
+| Name | Description | Native unit |
 | --- | --- | --- |
-| `t2m` | température à 2 m | K |
-| `msl` | pression moyenne au niveau de la mer | Pa |
-| `u10` | composante u du vent à 10 m | m s⁻¹ |
-| `v10` | composante v du vent à 10 m | m s⁻¹ |
-| `z500` | géopotentiel à 500 hPa | m² s⁻² |
-| `t850` | température à 850 hPa | K |
-| `tp6` | précipitation totale accumulée sur 6 h | m |
+| `t2m` | 2 m temperature | K |
+| `msl` | mean sea-level pressure | Pa |
+| `u10` | 10 m zonal wind component | m s⁻¹ |
+| `v10` | 10 m meridional wind component | m s⁻¹ |
+| `z500` | geopotential at 500 hPa | m² s⁻² |
+| `t850` | temperature at 850 hPa | K |
+| `tp6` | total precipitation accumulated over 6 h | m |
 
-`tp6` est stockée en mètres dans le NetCDF et affichée en mm/6h dans les
-rapports (`1 m = 1000 mm`). Aucune transformation logarithmique n'est
-appliquée.
+`tp6` is stored in metres in the NetCDF file and displayed in mm/6 h in reports (`1 m = 1000 mm`). No logarithmic transform is applied.
 
-### Variables statiques
+### Static variables
 
-| Nom | Description | Unité native |
+| Name | Description | Native unit |
 | --- | --- | --- |
-| `lsm` | masque terre-mer | 0–1 |
-| `z_surface` | géopotentiel de surface | m² s⁻² |
+| `lsm` | land–sea mask | 0–1 |
+| `z_surface` | surface geopotential | m² s⁻² |
 
-## Découpage temporel
+## Temporal split
 
-| Split | Années | Échantillons | Usage |
+| Split | Years | Samples | Purpose |
 | --- | --- | --- | --- |
-| Entraînement | 2010–2017 | 11 687 | ajustement des poids, moyenne, écart-type, climatologie |
-| Validation | 2018–2019 | 2 919 | sélection du meilleur checkpoint, arrêt précoce |
-| Test | 2020 | 1 463 | évaluation finale uniquement ; 1 452 états utilisables pour un rollout de 72 h |
+| Train | 2010–2017 | 11,687 | fit weights, mean, standard deviation, climatology |
+| Validation | 2018–2019 | 2,919 | best-checkpoint selection, early stopping |
+| Test | 2020 | 1,463 | final evaluation only; 1,452 states usable for a 72 h rollout |
 
-Les indices sont **contigus** et jamais mélangés aléatoirement. Pour une paire
-`(entrée, cible)`, les deux timestamps doivent appartenir au même split. La
-dernière entrée d'un split est donc exclue lorsque sa cible tombe dans l'année
-suivante. Pour un rollout multi-pas, `WeatherData.rollout_indices` vérifie que
-la cible finale reste dans le split.
+Indices are **contiguous** and never shuffled. For an `(input, target)` pair, both timestamps must belong to the same split. The last input of a split is therefore excluded when its target falls in the following year. For multi-step rollouts, `WeatherData.rollout_indices` checks that the final target stays inside the split.
 
-## Normalisation et climatologie
+## Normalisation and climatology
 
-- Moyenne et écart-type pondérés par `cos(latitude)`, calculés sur les seules
-  années d'entraînement.
-- Climatologie `jour de l'année × créneau 6 h` (366 × 4), également sur
-  l'entraînement.
-- Les années de validation et de test ne participent ni aux statistiques ni au
-  choix du modèle.
-- La pondération par la latitude est appliquée à la loss, aux métriques et aux
-  moyennes globales. Une cellule polaire pèse donc beaucoup moins qu'une
-  cellule équatoriale.
+- `cos(latitude)`-weighted mean and standard deviation, computed on the training years only.
+- Climatology `day of year × 6 h slot` (366 × 4), also on the training set.
+- Validation and test years contribute neither to the statistics nor to model selection.
+- Latitude weighting is applied to the loss, the metrics and the global means, so a polar cell weighs much less than an equatorial cell.
 
-## Scores de référence WeatherBench 2
+## WeatherBench 2 reference scores
 
-`scripts/download_reference.py` récupère les fichiers publics :
+`scripts/download_reference.py` fetches the public files:
 
 - `persistence_vs_era5_64x32_2020.nc`
 - `climatology_vs_era5_64x32_2020.nc`
 - `hres_vs_era5_64x32_2020.nc`
 
-Ces scores officiels utilisent les initialisations 00/12 UTC. Notre test
-conserve 00/06/12/18 UTC afin d'utiliser toutes les données disponibles ; la
-comparaison est donc contextuelle et non un classement strict. Nos propres
-baselines sont recalculées sur exactement notre jeu de test.
+These official scores use 00/12 UTC initialisations. Our test set keeps 00/06/12/18 UTC in order to use all available data; the comparison is therefore contextual, not a strict ranking. Our own baselines are recomputed on exactly our test set.
 
-## Ce qui n'est pas inclus
+## What is not included
 
-- Aucune donnée CMIP6 ni scénario de forçage futur.
-- Aucune donnée d'observation in situ, aucune assimilation.
-- Aucun downscaling régional.
-- Les fichiers NetCDF/Zarr, checkpoints et logs ne sont pas versionnés.
-  Le `.gitignore` exclut `data/`, `*.nc`, `*.pt` et `*.log` ; les figures de
-  diagnostic de `reports/figures/` restent versionnées pour la lecture du
-  README.
+- No CMIP6 data and no future forcing scenario.
+- No in-situ observations and no data assimilation.
+- No regional downscaling.
+- NetCDF/Zarr files, checkpoints and logs are not versioned. `.gitignore` excludes `data/`, `*.nc`, `*.pt` and `*.log`; the diagnostic figures in `reports/figures/` stay versioned so the README and the showcase site remain readable.
 
-## Vérifications
+## Checks
 
 ```bash
 python scripts/download_wb2.py --accept-license
@@ -111,5 +87,4 @@ python scripts/download_reference.py
 pytest -q
 ```
 
-Le téléchargement échoue volontairement sans `--accept-license` : la licence
-ERA5 doit être lue et acceptée explicitement.
+The download deliberately fails without `--accept-license`: the ERA5 licence must be read and accepted explicitly.

@@ -40,10 +40,10 @@ def test_readme_block_keeps_per_variable_scores_and_failure_visible():
     }
     training = {"parameters": 1234, "best_epoch": 7, "best_val_loss": 0.01}
     text = render(evaluation, rollout, training)
-    assert "1,234 paramètres" in text
+    assert "1,234 parameters" in text
     assert "| t2m (K) | 2.000 | 1.000 |" in text
     assert "+50.0%" in text
     assert "2/2" in text
-    assert "la régression linéaire locale n'est pas meilleure que le U-Net" in text
-    assert "Ensemble de 8 membres sur 10 états" in text
-    assert "diagnostic non calibré" in text
+    assert "local linear regression is not better than the U-Net" in text
+    assert "8-member ensemble over 10 states" in text
+    assert "uncalibrated diagnostic" in text
