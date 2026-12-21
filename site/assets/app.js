@@ -291,7 +291,7 @@
     }
 
     var dec = decimalsForTicks(scale.ticks);
-    var fs = compact ? 11.5 : 11.5;
+    var fs = 11.5;
     var parts = [];
     parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="presentation" focusable="false">');
 
@@ -752,7 +752,7 @@
     if (!host || !DATA) return;
     var ens = DATA.ensemble;
     var MAX = 1.5;
-    var last = ens.lead_times_hours.length - 1;
+    var last = DATA.meta.lead_times_hours.length - 1;
     host.style.setProperty('--ref', (100 / MAX) + '%');
     host.innerHTML = DATA.meta.variables.map(function (id) {
       var v = ens.spread_error_ratio[id][last];

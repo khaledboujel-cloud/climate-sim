@@ -53,7 +53,7 @@
             <span class="eyebrow">Prévision déterministe · ERA5 5,625°</span>
             <h1>Un modèle qui apprend la météo,<br><span class="grad">limites comprises.</span></h1>
             <p class="hero-lead">
-              <strong>ClimateSim</strong> est un U-Net déterministe de 1,76 million de paramètres
+              <strong>ClimateSim</strong> est un U-Net déterministe de <span data-num="params_m">1,76</span> million de paramètres
               entraîné sur la réanalyse ERA5 à basse résolution (WeatherBench 2). Il enchaîne ses
               propres prévisions de 6 h en 6 h jusqu'à 72 h — puis nous montrons, chiffres à
               l'appui, où il tient et où il échoue.
@@ -86,7 +86,7 @@
 
         <div class="stats reveal">
           <div class="stat">
-            <div class="stat-value">1,76<span>M</span></div>
+            <div class="stat-value"><span data-num="params_m">1,76</span><span>M</span></div>
             <div class="stat-label">paramètres entraînables, graine 42, sur CPU</div>
           </div>
           <div class="stat">
@@ -94,11 +94,11 @@
             <div class="stat-label">grille équiangulaire, soit 5,625°, pôles exclus</div>
           </div>
           <div class="stat">
-            <div class="stat-value">6 h → 72 h</div>
-            <div class="stat-label">12 pas autoregressifs évalués sur l'année de test 2020</div>
+            <div class="stat-value"><span data-num="lead_first">6</span> h → <span data-num="lead_last">72</span> h</div>
+            <div class="stat-label"><span data-num="lead_count">12</span> pas autoregressifs évalués sur l'année de test <span data-num="test_year">2020</span></div>
           </div>
           <div class="stat">
-            <div class="stat-value">1 452</div>
+            <div class="stat-value"><span data-num="test_samples">1 452</span></div>
             <div class="stat-label">états initiaux de test, jamais utilisés pour l'entraînement ni le réglage</div>
           </div>
         </div>
@@ -131,8 +131,10 @@
           <article class="step">
             <h3>Découpage strict</h3>
             <p>
-              Entraînement 2010–2017 (11 687 échantillons), validation 2018–2019 (2 919), test
-              2020 (1 452). Aucun tirage aléatoire : les données météo sont autocorrélées. La
+              Entraînement 2010–2017 (<span data-num="split_train">11 687</span> échantillons),
+              validation 2018–2019 (<span data-num="split_val">2 919</span>), test 2020
+              (<span data-num="test_samples">1 452</span>). Aucun tirage aléatoire : les données
+              météo sont autocorrélées. La
               cible frontière entre deux splits est exclue.
             </p>
           </article>
@@ -148,8 +150,10 @@
             <h3>Rollout autoregressif</h3>
             <p>
               Le modèle se nourrit de ses propres sorties toutes les 6 h. Évaluation jusqu'à
-              72 h (12 pas) sur toute l'année 2020, puis sonde de stabilité à 30 jours (120 pas)
-              depuis quatre départs saisonniers.
+              <span data-num="lead_last">72</span> h (<span data-num="lead_count">12</span> pas)
+              sur toute l'année 2020, puis sonde de stabilité à
+              <span data-num="rollout_days">30</span> jours
+              (<span data-num="rollout_steps">120</span> pas) depuis quatre départs saisonniers.
             </p>
           </article>
           <article class="step">
@@ -166,8 +170,11 @@
           <article class="arch-item">
             <h3><i class="dot dot-unet"></i> Le U-Net en chiffres</h3>
             <p>
-              1 763 815 paramètres · 14 époques · meilleure époque 13 · loss de validation
-              0,031452 · pas d'entraînement unique (<code>rollout_steps: 1</code>) · learning rate
+              <span data-num="params_full">1 763 815</span> paramètres ·
+              <span data-num="epochs">14</span> époques · meilleure époque
+              <span data-num="best_epoch">13</span> · loss de validation
+              <span data-num="val_loss">0,031452</span> · pas d'entraînement unique
+              (<code>rollout_steps: 1</code>) · learning rate
               10⁻³, weight decay 10⁻⁴, gradient clipping à 1,0 · loss MSE pondérée par
               <code>cos(latitude)</code> et normalisée par variable.
             </p>
@@ -184,8 +191,10 @@
           <article class="arch-item">
             <h3><i class="dot dot-climatology"></i> Deux diagnostics d'incertitude</h3>
             <p>
-              Un ensemble de 8 membres par perturbations initiales lissées (0,10 écart-type
-              d'entraînement) sur 363 états de test, avec CRPS et ratio dispersion/RMSE. En
+              Un ensemble de <span data-num="ensemble_members">8</span> membres par perturbations
+              initiales lissées (<span data-num="ensemble_noise">0,10</span> écart-type
+              d'entraînement) sur <span data-num="ensemble_samples">363</span> états de test, avec
+              CRPS et ratio dispersion/RMSE. En
               complément, une sonde MC-dropout à 6 h qui mesure l'incertitude épistémique du
               réseau — pas le chaos atmosphérique.
             </p>
@@ -198,12 +207,12 @@
     <section class="section" id="resultats">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">Résultats · Test 2020</span>
+          <span class="eyebrow">Résultats · Test <span data-num="test_year">2020</span></span>
           <h2>Choisissez une variable, faites glisser l'échéance</h2>
           <p>
             Toutes les courbes sont construites à partir de <code>reports/eval.json</code>.
             Survolez le graphique ou déplacez le curseur pour lire les scores à chaque échéance de
-            6 h à 72 h.
+            <span data-num="lead_first">6</span> h à <span data-num="lead_last">72</span> h.
           </p>
         </div>
 
@@ -230,7 +239,7 @@
           <div class="lead-control">
             <label for="lead-slider">Échéance</label>
             <input type="range" id="lead-slider" min="0" max="11" step="1" value="11" aria-describedby="lead-output">
-            <output id="lead-output" for="lead-slider">72 h</output>
+            <output id="lead-output" for="lead-slider"><span data-num="lead_last">72</span> h</output>
           </div>
 
           <div class="chart-wrap">
@@ -247,20 +256,20 @@
         </div>
 
         <div class="chips reveal">
-          <span class="chip"><b>6 h</b> U-Net devant les trois baselines sur 7/7 variables</span>
-          <span class="chip"><b>72 h</b> U-Net devant la persistance sur 5/7 variables</span>
-          <span class="chip warn">72 h · t2m et tp6 : le U-Net perd contre la persistance</span>
-          <span class="chip warn">72 h · climatologie devant sur 5/7, régression linéaire devant sur 4/7</span>
+          <span class="chip"><b><span data-num="lead_first">6</span> h</b> U-Net devant les trois baselines sur <span data-num="chip_6h_all">7/7</span> variables</span>
+          <span class="chip"><b><span data-num="lead_last">72</span> h</b> U-Net devant la persistance sur <span data-num="chip_72h_persistence">5/7</span> variables</span>
+          <span class="chip warn"><span data-num="lead_last">72</span> h · t2m et tp6 : le U-Net perd contre la persistance</span>
+          <span class="chip warn"><span data-num="lead_last">72</span> h · climatologie devant sur <span data-num="chip_72h_climatology">5/7</span>, régression linéaire devant sur <span data-num="chip_72h_linear">4/7</span></span>
         </div>
 
         <div class="table-wrap reveal">
           <table>
-            <caption>RMSE pondéré par la latitude, test 2020 (1 452 états initiaux). En vert : le meilleur des quatre méthodes pour chaque colonne.</caption>
+            <caption>RMSE pondéré par la latitude, test <span data-num="test_year">2020</span> (<span data-num="test_samples">1 452</span> états initiaux). En vert : le meilleur des quatre méthodes pour chaque colonne.</caption>
             <thead>
               <tr>
                 <th rowspan="2" scope="col">Variable</th>
-                <th class="group" colspan="4" scope="colgroup">Échéance 6 h</th>
-                <th class="group" colspan="5" scope="colgroup">Échéance 72 h</th>
+                <th class="group" colspan="4" scope="colgroup">Échéance <span data-num="lead_first">6</span> h</th>
+                <th class="group" colspan="5" scope="colgroup">Échéance <span data-num="lead_last">72</span> h</th>
               </tr>
               <tr>
                 <th scope="col">Persist.</th>
@@ -275,6 +284,7 @@
               </tr>
             </thead>
             <tbody>
+                <!-- ROWS:rmse -->
               <tr>
                 <th scope="row">t2m <small>K</small></th>
                 <td>2,526</td><td>2,490</td><td>2,020</td><td class="best unet-col">0,878</td>
@@ -310,7 +320,8 @@
                 <td>0,910</td><td>1,330</td><td>0,801</td><td class="best unet-col">0,550</td>
                 <td>1,724</td><td>1,331</td><td class="best">1,300</td><td class="unet-col">2,060</td><td class="delta-bad">−19,5 %</td>
               </tr>
-            </tbody>
+<!-- /ROWS:rmse -->
+              </tbody>
           </table>
         </div>
         <p class="table-note reveal">
@@ -320,10 +331,10 @@
         </p>
 
         <details class="ref reveal">
-          <summary>Contexte : références publiques WeatherBench 2 (2020, échéance 6 h)</summary>
+          <summary>Contexte : références publiques WeatherBench 2 (<span data-num="test_year">2020</span>, échéance <span data-num="lead_first">6</span> h)</summary>
           <div class="table-wrap">
             <table>
-              <caption>RMSE 6 h publiés par WeatherBench 2, lus depuis les fichiers de référence locaux.</caption>
+              <caption>RMSE <span data-num="lead_first">6</span> h publiés par WeatherBench 2, lus depuis les fichiers de référence locaux.</caption>
               <thead>
                 <tr>
                   <th scope="col">Variable</th>
@@ -333,6 +344,7 @@
                 </tr>
               </thead>
               <tbody>
+                <!-- ROWS:wb2 -->
                 <tr><th scope="row">t2m <small>K</small></th><td>2,629</td><td>2,405</td><td>0,597</td></tr>
                 <tr><th scope="row">msl <small>Pa</small></th><td>245,561</td><td>704,766</td><td>32,177</td></tr>
                 <tr><th scope="row">u10 <small>m s⁻¹</small></th><td>1,493</td><td>3,432</td><td>0,298</td></tr>
@@ -340,6 +352,7 @@
                 <tr><th scope="row">z500 <small>m² s⁻²</small></th><td>220,076</td><td>798,821</td><td>22,303</td></tr>
                 <tr><th scope="row">t850 <small>K</small></th><td>1,169</td><td>3,228</td><td>0,412</td></tr>
                 <tr><th scope="row">tp6 <small>mm/6 h</small></th><td>0,873</td><td>1,252</td><td>0,564</td></tr>
+<!-- /ROWS:wb2 -->
               </tbody>
             </table>
           </div>
@@ -357,11 +370,12 @@
     <section class="section section-alt" id="rollout">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow">Sonde de stabilité · 30 jours</span>
-          <h2>À 72 h, il tient. À 30 jours, il diverge.</h2>
+          <span class="eyebrow">Sonde de stabilité · <span data-num="rollout_days">30</span> jours</span>
+          <h2>À <span data-num="lead_last">72</span> h, il tient. À <span data-num="rollout_days">30</span> jours, il diverge.</h2>
           <p>
-            Quatre états initiaux (1<sup>er</sup> janvier, avril, juillet et octobre 2020), 120 pas
-            de 6 h enchaînés sans vérité intermédiaire. Le rollout reste numériquement fini, mais
+            Quatre états initiaux (1<sup>er</sup> janvier, avril, juillet et octobre 2020),
+            <span data-num="rollout_steps">120</span> pas de 6 h enchaînés sans vérité
+            intermédiaire. Le rollout reste numériquement fini, mais
             il devient physiquement absurde. C'est un résultat de diagnostic, pas une projection
             climatique.
           </p>
@@ -394,16 +408,17 @@
               </p>
               <div class="range-bar">
                 <div class="range-row"><span>Valeurs finies</span><b>Oui</b></div>
-                <div class="range-row"><span>Plage globale de t2m</span><b>−174,1 → 797,2 K</b></div>
+                <div class="range-row"><span>Plage globale de t2m</span><b><span data-num="t2m_min">−174,1</span> → <span data-num="t2m_max">797,2</span> K</b></div>
                 <div class="range-track" aria-hidden="true"><div class="range-fill"></div></div>
               </div>
               <div class="kv">
-                <div><dt>Jour 1 · t2m</dt><dd>1,72 K</dd></div>
-                <div><dt>Jour 5 · t2m</dt><dd>5,36 K</dd></div>
-                <div><dt>Jour 30 · t2m</dt><dd>73,6 K</dd></div>
+                <div><dt>Jour 1 · t2m</dt><dd><span data-num="rollout_t2m_d1">1,72</span> K</dd></div>
+                <div><dt>Jour 5 · t2m</dt><dd><span data-num="rollout_t2m_d5">5,36</span> K</dd></div>
+                <div><dt>Jour 30 · t2m</dt><dd><span data-num="rollout_t2m_d30">73,6</span> K</dd></div>
               </div>
               <p style="margin-top:12px;font-size:12.5px;color:#e7b9b9;">
-                Persistance aux mêmes échéances : 1,70 K · 2,79 K · 4,13 K.
+                Persistance aux mêmes échéances : <span data-num="pers_t2m_d1">1,70</span> K ·
+                <span data-num="pers_t2m_d5">2,79</span> K · <span data-num="pers_t2m_d30_exact">4,13</span> K.
               </p>
             </div>
 
@@ -412,18 +427,19 @@
               <p class="sub">Biais modèle − ERA5 au fil des 30 jours, par départ saisonnier.</p>
               <div id="drift-chart" role="img" aria-label="Graphique du biais de la moyenne globale de t2m sur 30 jours"></div>
               <div class="bias-list">
+                <!-- ROWS:bias -->
                 <div class="bias-item"><span>1<sup>er</sup> janv.</span><div class="bias-bar"><span style="width:61.8%"></span></div><b>+14,66 K</b></div>
                 <div class="bias-item"><span>1<sup>er</sup> avril</span><div class="bias-bar"><span style="width:72.5%"></span></div><b>+17,19 K</b></div>
                 <div class="bias-item"><span>1<sup>er</sup> juil.</span><div class="bias-bar"><span style="width:77.6%"></span></div><b>+18,41 K</b></div>
                 <div class="bias-item"><span>1<sup>er</sup> oct.</span><div class="bias-bar"><span style="width:100%"></span></div><b>+23,72 K</b></div>
-              </div>
+<!-- /ROWS:bias -->
               <p class="sub" style="margin:14px 0 0;">Biais moyen de la dernière semaine de rollout.</p>
             </div>
           </div>
         </div>
 
         <div class="chips reveal">
-          <span class="chip"><b>z500 à 30 jours</b> 12 185 m² s⁻² (U-Net) contre 1 163 (persistance)</span>
+          <span class="chip"><b>z500 à <span data-num="rollout_days">30</span> jours</b> <span data-num="z500_30d_unet">12 185</span> m² s⁻² (U-Net) contre <span data-num="z500_30d_persistence">1 163</span> (persistance)</span>
           <span class="chip warn"><b>Entraînement</b> un seul pas ; le multi-pas existe mais n'a pas été validé à grande échelle</span>
           <span class="chip warn"><b>Ce que ce n'est pas</b> une expérience CMIP6, ni une prévision saisonnière</span>
         </div>
@@ -438,7 +454,8 @@
           <h2>Un diagnostic probabiliste, pas un ensemble opérationnel</h2>
           <p>
             Huit membres obtenus en perturbant l'état initial par un bruit gaussien lissé
-            (0,10 écart-type d'entraînement), sur 363 états de test (un sur quatre). Un ratio
+            (<span data-num="ensemble_noise">0,10</span> écart-type d'entraînement), sur
+            <span data-num="ensemble_samples">363</span> états de test (un sur quatre). Un ratio
             dispersion/RMSE proche de 1 est souhaitable ; au-dessus, l'ensemble est
             surdispersé, en dessous, sous-dispersé.
           </p>
@@ -446,7 +463,7 @@
 
         <div class="uncertainty-grid">
           <div class="card panel reveal">
-            <h3>Ratio dispersion / RMSE à 72 h</h3>
+            <h3>Ratio dispersion / RMSE à <span data-num="lead_last">72</span> h</h3>
             <p class="sub">Tous les membres sont sous-dispersés à cette échéance : l'incertitude est sous-estimée. Le repère vertical marque 1, la valeur idéale.</p>
             <div class="ratio-bars" id="ratio-bars"></div>
             <div class="ratio-axis" aria-hidden="true">
@@ -455,12 +472,12 @@
               <div></div>
             </div>
             <div class="note-box">
-              <b>À 6 h, c'est l'inverse :</b> le ratio va de 0,29 (tp6) à 1,69 (z500), avec le
+              <b>À <span data-num="lead_first">6</span> h, c'est l'inverse :</b> le ratio va de <span data-num="ratio_6h_min">0,29</span> (<span data-num="ratio_6h_min_var">tp6</span>) à <span data-num="ratio_6h_max">1,69</span> (<span data-num="ratio_6h_max_var">z500</span>), avec le
               bruit initial encore peu amplifié par la dynamique. Un ratio proche de 1 ici ne
               prouverait de toute façon pas une bonne prévision des extrêmes.
             </div>
             <div class="note-box">
-              <b>Sonde MC-dropout (6 h) :</b> ratio dispersion/RMSE de 0,00 à 0,02. Le réseau est
+              <b>Sonde MC-dropout (<span data-num="lead_first">6</span> h) :</b> ratio dispersion/RMSE de <span data-num="mc_ratio_min">0,00</span> à <span data-num="mc_ratio_max">0,02</span>. Le réseau est
               presque déterministe sous dropout : cela mesure l'incertitude épistémique du modèle,
               pas l'incertitude chaotique liée aux conditions initiales. Conservé comme sonde
               secondaire, sans prétention de calibration.
@@ -475,13 +492,14 @@
                 <thead>
                   <tr>
                     <th scope="col">Variable</th>
-                    <th scope="col">CRPS 6 h</th>
-                    <th scope="col">disp./RMSE 6 h</th>
-                    <th scope="col">CRPS 72 h</th>
-                    <th scope="col">disp./RMSE 72 h</th>
+                    <th scope="col">CRPS <span data-num="lead_first">6</span> h</th>
+                    <th scope="col">disp./RMSE <span data-num="lead_first">6</span> h</th>
+                    <th scope="col">CRPS <span data-num="lead_last">72</span> h</th>
+                    <th scope="col">disp./RMSE <span data-num="lead_last">72</span> h</th>
                   </tr>
                 </thead>
                 <tbody>
+                <!-- ROWS:crps -->
                   <tr><th scope="row">t2m</th><td>0,614</td><td>1,26</td><td>2,004</td><td>0,46</td></tr>
                   <tr><th scope="row">msl</th><td>58,788</td><td>1,11</td><td>376,261</td><td>0,43</td></tr>
                   <tr><th scope="row">u10</th><td>0,434</td><td>0,62</td><td>2,050</td><td>0,48</td></tr>
@@ -489,13 +507,14 @@
                   <tr><th scope="row">z500</th><td>96,075</td><td>1,69</td><td>393,767</td><td>0,47</td></tr>
                   <tr><th scope="row">t850</th><td>0,531</td><td>1,23</td><td>1,957</td><td>0,50</td></tr>
                   <tr><th scope="row">tp6 <small>mm/6 h</small></th><td>0,200</td><td>0,29</td><td>0,748</td><td>0,44</td></tr>
-                </tbody>
+<!-- /ROWS:crps -->
+              </tbody>
               </table>
             </div>
             <div class="note-box">
-              <b>Extrêmes lissés :</b> à 72 h, sur les 5 % de cellules aux anomalies les plus
-              fortes, le U-Net restitue 83 % de l'amplitude observée pour <code>t2m</code> et 71 %
-              pour <code>z500</code>. La RMSE des queues atteint 6,82 K et 1 356 m² s⁻². Audit
+              <b>Extrêmes lissés :</b> à <span data-num="lead_last">72</span> h, sur les <span data-num="ext_tail_pct">5</span> % de cellules aux anomalies les plus
+              fortes, le U-Net restitue <span data-num="ext_t2m_pct">83</span> % de l'amplitude observée pour <code>t2m</code> et <span data-num="ext_z500_pct">71</span> %
+              pour <code>z500</code>. La RMSE des queues atteint <span data-num="ext_t2m_rmse">6,82</span> K et <span data-num="ext_z500_rmse">1 356</span> m² s⁻². Audit
               global et grossier : ni catalogue de cyclones, ni suivi de vagues de chaleur.
             </div>
           </div>
@@ -555,7 +574,7 @@
             <button type="button" data-full="assets/figures/rollout_t2m_drift.png" data-caption="Dérive de la température globale moyenne sur 30 jours : U-Net (traits pleins) contre vérité ERA5 (pointillés) pour les quatre départs saisonniers." aria-label="Agrandir : dérive de la température globale">
               <img src="assets/figures/rollout_t2m_drift.png" alt="Graphique de la température moyenne globale à 2 m sur 30 jours : courbes du U-Net et de la vérité ERA5 en pointillés pour quatre dates de départ." loading="lazy">
             </button>
-            <figcaption><b>Dérive de la moyenne globale</b>U-Net (traits pleins) contre vérité ERA5 (pointillés) pour quatre départs : le biais de la dernière semaine atteint +14,7 à +23,7 K.</figcaption>
+            <figcaption><b>Dérive de la moyenne globale</b>U-Net (traits pleins) contre vérité ERA5 (pointillés) pour quatre départs : le biais de la dernière semaine atteint <span data-num="bias_min_1dp">+14,7</span> à <span data-num="bias_max_1dp">+23,7</span> K.</figcaption>
           </figure>
 
           <figure class="fig">
@@ -593,14 +612,14 @@
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2.5 15.5 7 9l3.5 3L15 5l2.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
             <h3>Les extrêmes sont lissés</h3>
-            <p>Une régression déterministe rapproche les valeurs moyennes. À 72 h, l'amplitude des queues n'est restituée qu'à <b>83 % (t2m)</b> et <b>71 % (z500)</b>. Aucune compétence sur les cyclones ou canicules n'est établie.</p>
+            <p>Une régression déterministe rapproche les valeurs moyennes. À <span data-num="lead_last">72</span> h, l'amplitude des queues n'est restituée qu'à <b><span data-num="ext_t2m_pct">83</span> % (t2m)</b> et <b><span data-num="ext_z500_pct">71</span> % (z500)</b>. Aucune compétence sur les cyclones ou canicules n'est établie.</p>
           </article>
           <article class="limit">
             <span class="limit-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 5c2-2 4 2 7 0s5-2 7 0M3 10c2-2 4 2 7 0s5-2 7 0M3 15c2-2 4 2 7 0s5-2 7 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             </span>
             <h3>Divergence en rollout long</h3>
-            <p>À 30 jours, la RMSE de <code>t2m</code> atteint <b>73,6 K</b> contre 4,1 K pour la persistance. Un rollout fini n'est pas une stabilité climatique : c'est un mode de défaillance documenté.</p>
+            <p>À <span data-num="rollout_days">30</span> jours, la RMSE de <code>t2m</code> atteint <b><span data-num="rollout_t2m_d30">73,6</span> K</b> contre <span data-num="pers_t2m_d30">4,1</span> K pour la persistance. Un rollout fini n'est pas une stabilité climatique : c'est un mode de défaillance documenté.</p>
           </article>
           <article class="limit">
             <span class="limit-icon" aria-hidden="true">
@@ -621,7 +640,7 @@
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 16V9M10 16V4M16 16v-5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
             </span>
             <h3>Une seule graine, un seul run</h3>
-            <p>Pas d'intervalles de confiance sur les scores, pas de balayage d'hyperparamètres, un seul jeu de test. L'ensemble de 8 membres est un <b>diagnostic non calibré</b>, pas une prévision d'ensemble opérationnelle.</p>
+            <p>Pas d'intervalles de confiance sur les scores, pas de balayage d'hyperparamètres, un seul jeu de test. L'ensemble de <span data-num="ensemble_members">8</span> membres est un <b>diagnostic non calibré</b>, pas une prévision d'ensemble opérationnelle.</p>
           </article>
         </div>
       </div>
