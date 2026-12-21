@@ -21,3 +21,6 @@ __pycache__/
 # Local logs; reports with results are tracked explicitly
 *.log
 reports/scratch/
+
+# Local tooling metadata
+.freebuff/

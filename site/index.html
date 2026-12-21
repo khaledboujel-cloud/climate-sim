@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClimateSim — Un U-Net qui apprend la météo, limites comprises</title>
+  <meta name="description" content="ClimateSim : un U-Net déterministe de 1,76 M de paramètres entraîné sur ERA5 / WeatherBench 2 (64×32, 5,625°). Résultats 6 h → 72 h face à la persistance, la climatologie et une régression linéaire, avec les échecs documentés.">
+  <meta name="theme-color" content="#060f1c">
+  <meta property="og:title" content="ClimateSim — prévision déterministe WeatherBench 2">
+  <meta property="og:description" content="Un U-Net de 1,76 M de paramètres, des baselines honnêtes, un rollout à 30 jours qui diverge. Résultats et limites documentés.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060f1c'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%234fe3c1' stroke-width='2'/%3E%3Cpath d='M6 16h20M16 6c4 4 4 16 0 20M16 6c-4 4-4 16 0 20' fill='none' stroke='%234fe3c1' stroke-width='1.4' opacity='.7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="#accueil" aria-label="ClimateSim, retour en haut">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="11" fill="#0e1e33" stroke="rgba(79,227,193,.45)"/>
+          <circle cx="20" cy="20" r="11.5" fill="none" stroke="#4fe3c1" stroke-width="2"/>
+          <path d="M8.5 20h23M20 8.5c5 4.5 5 18.5 0 23M20 8.5c-5 4.5-5 18.5 0 23M11 13.5c5 2.2 13 2.2 18 0M11 26.5c5-2.2 13-2.2 18 0" fill="none" stroke="#6aa9ff" stroke-width="1.3" opacity=".85"/>
+          <circle cx="27.5" cy="14" r="2.6" fill="#f5b84b"/>
+        </svg>
+        <span>ClimateSim<small>U-Net · WeatherBench 2</small></span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Ouvrir le menu">
+        <span></span>
+      </button>
+
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#methode">Méthode</a></li>
+        <li><a href="#resultats">Résultats</a></li>
+        <li><a href="#rollout">Rollout 30 jours</a></li>
+        <li><a href="#incertitude">Incertitude</a></li>
+        <li><a href="#galerie">Galerie</a></li>
+        <li><a href="#limites">Limites</a></li>
+        <li><a href="#reproduction">Reproduire</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <!-- ================= HERO ================= -->
+    <section class="hero" id="accueil">
+      <div class="wrap">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">Prévision déterministe · ERA5 5,625°</span>
+            <h1>Un modèle qui apprend la météo,<br><span class="grad">limites comprises.</span></h1>
+            <p class="hero-lead">
+              <strong>ClimateSim</strong> est un U-Net déterministe de 1,76 million de paramètres
+              entraîné sur la réanalyse ERA5 à basse résolution (WeatherBench 2). Il enchaîne ses
+              propres prévisions de 6 h en 6 h jusqu'à 72 h — puis nous montrons, chiffres à
+              l'appui, où il tient et où il échoue.
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="#resultats">
+                Explorer les résultats
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+              <a class="btn btn-ghost" href="#rollout">Voir où le modèle diverge</a>
+            </div>
+            <p class="disclaimer">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 18 16.5H2L10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4M10 14.4v.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span><strong>Ce n'est pas un service météo ni un modèle climatique.</strong> Les sorties ne doivent servir ni à des alertes, ni à des décisions de sécurité, ni à des projections de réchauffement. Pour ces usages, voir les services météorologiques nationaux et le GIEC.</span>
+            </p>
+          </div>
+
+          <div class="atmo" role="img" aria-label="Illustration animée : lignes de contour atmosphériques dérivant au-dessus d'une grille latitudelongitude, avec un point chaud mobile.">
+            <canvas id="atmo-canvas" aria-hidden="true"></canvas>
+            <div class="atmo-top">
+              <span class="atmo-chip"><i class="pulse"></i> Sortie du modèle · 6 h</span>
+              <span>Grille 64 × 32</span>
+            </div>
+            <div class="atmo-bottom">
+              <span>t2m · msl · u10 · v10</span>
+              <span>z500 · t850 · tp6</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats reveal">
+          <div class="stat">
+            <div class="stat-value">1,76<span>M</span></div>
+            <div class="stat-label">paramètres entraînables, graine 42, sur CPU</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">64×32</div>
+            <div class="stat-label">grille équiangulaire, soit 5,625°, pôles exclus</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">6 h → 72 h</div>
+            <div class="stat-label">12 pas autoregressifs évalués sur l'année de test 2020</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">1 452</div>
+            <div class="stat-label">états initiaux de test, jamais utilisés pour l'entraînement ni le réglage</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MÉTHODE ================= -->
+    <section class="section section-alt" id="methode">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Méthode</span>
+          <h2>Un pipeline complet, de la réanalyse au diagnostic d'échec</h2>
+          <p>
+            Rien n'est laissé hors du dépôt : téléchargement borné, découpage temporel strict,
+            normalisation apprise sur l'entraînement seul, trois baselines, évaluation pondérée
+            par la latitude et sonde de stabilité. Voici les cinq étages.
+          </p>
+        </div>
+
+        <div class="pipeline reveal">
+          <article class="step">
+            <h3>Données ERA5</h3>
+            <p>
+              WeatherBench 2 à 5,625°, 6-horaire, 2010–2020. Sept variables dynamiques
+              (<code>t2m</code>, <code>msl</code>, <code>u10</code>, <code>v10</code>,
+              <code>z500</code>, <code>t850</code>, <code>tp6</code>) et deux champs statiques :
+              masque terre-mer et géopotentiel de surface.
+            </p>
+          </article>
+          <article class="step">
+            <h3>Découpage strict</h3>
+            <p>
+              Entraînement 2010–2017 (11 687 échantillons), validation 2018–2019 (2 919), test
+              2020 (1 452). Aucun tirage aléatoire : les données météo sont autocorrélées. La
+              cible frontière entre deux splits est exclue.
+            </p>
+          </article>
+          <article class="step">
+            <h3>U-Net déterministe</h3>
+            <p>
+              3 niveaux, 24 canaux de base, <code>GroupNorm</code>, <code>SiLU</code>,
+              connexions résiduelles. La longitude est étendue de façon circulaire, la latitude
+              par réplication. La sortie est un incrément ajouté à l'état courant.
+            </p>
+          </article>
+          <article class="step">
+            <h3>Rollout autoregressif</h3>
+            <p>
+              Le modèle se nourrit de ses propres sorties toutes les 6 h. Évaluation jusqu'à
+              72 h (12 pas) sur toute l'année 2020, puis sonde de stabilité à 30 jours (120 pas)
+              depuis quatre départs saisonniers.
+            </p>
+          </article>
+          <article class="step">
+            <h3>Évaluation honnête</h3>
+            <p>
+              RMSE et ACC pondérés par <code>cos(latitude)</code>, comparés à la persistance, la
+              climatologie saisonnière et une régression linéaire locale par cellule. Les pertes
+              et les divergences sont conservées dans les rapports.
+            </p>
+          </article>
+        </div>
+
+        <div class="arch reveal">
+          <article class="arch-item">
+            <h3><i class="dot dot-unet"></i> Le U-Net en chiffres</h3>
+            <p>
+              1 763 815 paramètres · 14 époques · meilleure époque 13 · loss de validation
+              0,031452 · pas d'entraînement unique (<code>rollout_steps: 1</code>) · learning rate
+              10⁻³, weight decay 10⁻⁴, gradient clipping à 1,0 · loss MSE pondérée par
+              <code>cos(latitude)</code> et normalisée par variable.
+            </p>
+          </article>
+          <article class="arch-item">
+            <h3><i class="dot dot-persistence"></i> Trois baselines, pas un homme de paille</h3>
+            <p>
+              <strong>Persistance</strong> : l'état reste inchangé. <strong>Climatologie</strong> :
+              moyenne jour-de-l'année × créneau 6 h, apprise sur l'entraînement.
+              <strong>Régression linéaire</strong> : une régression locale par cellule et par
+              variable, ajustée sur l'entraînement.
+            </p>
+          </article>
+          <article class="arch-item">
+            <h3><i class="dot dot-climatology"></i> Deux diagnostics d'incertitude</h3>
+            <p>
+              Un ensemble de 8 membres par perturbations initiales lissées (0,10 écart-type
+              d'entraînement) sur 363 états de test, avec CRPS et ratio dispersion/RMSE. En
+              complément, une sonde MC-dropout à 6 h qui mesure l'incertitude épistémique du
+              réseau — pas le chaos atmosphérique.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= RÉSULTATS ================= -->
+    <section class="section" id="resultats">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Résultats · Test 2020</span>
+          <h2>Choisissez une variable, faites glisser l'échéance</h2>
+          <p>
+            Toutes les courbes sont construites à partir de <code>reports/eval.json</code>.
+            Survolez le graphique ou déplacez le curseur pour lire les scores à chaque échéance de
+            6 h à 72 h.
+          </p>
+        </div>
+
+        <div class="card results-card reveal">
+          <div class="results-top">
+            <div>
+              <div class="tabs" id="var-tabs" role="group" aria-label="Variable évaluée">
+                <button class="tab" type="button" data-var="t2m" aria-pressed="true">t2m <small>K</small></button>
+                <button class="tab" type="button" data-var="msl" aria-pressed="false">msl <small>Pa</small></button>
+                <button class="tab" type="button" data-var="u10" aria-pressed="false">u10 <small>m/s</small></button>
+                <button class="tab" type="button" data-var="v10" aria-pressed="false">v10 <small>m/s</small></button>
+                <button class="tab" type="button" data-var="z500" aria-pressed="false">z500 <small>m²/s²</small></button>
+                <button class="tab" type="button" data-var="t850" aria-pressed="false">t850 <small>K</small></button>
+                <button class="tab" type="button" data-var="tp6" aria-pressed="false">tp6 <small>mm/6h</small></button>
+              </div>
+              <p class="var-desc" id="var-desc"></p>
+            </div>
+            <div class="segmented" id="metric-toggle" role="group" aria-label="Métrique affichée">
+              <button type="button" data-metric="rmse" aria-pressed="true">RMSE</button>
+              <button type="button" data-metric="acc" aria-pressed="false">ACC</button>
+            </div>
+          </div>
+
+          <div class="lead-control">
+            <label for="lead-slider">Échéance</label>
+            <input type="range" id="lead-slider" min="0" max="11" step="1" value="11" aria-describedby="lead-output">
+            <output id="lead-output" for="lead-slider">72 h</output>
+          </div>
+
+          <div class="chart-wrap">
+            <div id="lead-chart" role="img" aria-label="Graphique des scores par échéance"></div>
+            <div class="chart-legend" id="chart-legend"></div>
+          </div>
+
+          <div class="readout" id="readout"></div>
+          <p class="verdict-line" id="verdict"></p>
+
+          <noscript>
+            <p class="table-note">Le graphique interactif nécessite JavaScript ; le tableau ci-dessous reste entièrement lisible.</p>
+          </noscript>
+        </div>
+
+        <div class="chips reveal">
+          <span class="chip"><b>6 h</b> U-Net devant les trois baselines sur 7/7 variables</span>
+          <span class="chip"><b>72 h</b> U-Net devant la persistance sur 5/7 variables</span>
+          <span class="chip warn">72 h · t2m et tp6 : le U-Net perd contre la persistance</span>
+          <span class="chip warn">72 h · climatologie devant sur 5/7, régression linéaire devant sur 4/7</span>
+        </div>
+
+        <div class="table-wrap reveal">
+          <table>
+            <caption>RMSE pondéré par la latitude, test 2020 (1 452 états initiaux). En vert : le meilleur des quatre méthodes pour chaque colonne.</caption>
+            <thead>
+              <tr>
+                <th rowspan="2" scope="col">Variable</th>
+                <th class="group" colspan="4" scope="colgroup">Échéance 6 h</th>
+                <th class="group" colspan="5" scope="colgroup">Échéance 72 h</th>
+              </tr>
+              <tr>
+                <th scope="col">Persist.</th>
+                <th scope="col">Climato.</th>
+                <th scope="col">Linéaire</th>
+                <th scope="col" class="unet-col">U-Net</th>
+                <th scope="col">Persist.</th>
+                <th scope="col">Climato.</th>
+                <th scope="col">Linéaire</th>
+                <th scope="col" class="unet-col">U-Net</th>
+                <th scope="col">Δ U-Net vs persist.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">t2m <small>K</small></th>
+                <td>2,526</td><td>2,490</td><td>2,020</td><td class="best unet-col">0,878</td>
+                <td>2,624</td><td class="best">2,489</td><td>3,325</td><td class="unet-col">3,531</td><td class="delta-bad">−34,6 %</td>
+              </tr>
+              <tr>
+                <th scope="row">msl <small>Pa</small></th>
+                <td>245,567</td><td>744,109</td><td>196,103</td><td class="best unet-col">91,169</td>
+                <td>854,851</td><td>744,404</td><td>714,535</td><td class="best unet-col">707,232</td><td class="delta-good">+17,3 %</td>
+              </tr>
+              <tr>
+                <th scope="row">u10 <small>m s⁻¹</small></th>
+                <td>1,487</td><td>3,620</td><td>1,316</td><td class="best unet-col">0,741</td>
+                <td>4,365</td><td>3,622</td><td class="best">3,517</td><td class="unet-col">3,858</td><td class="delta-good">+11,6 %</td>
+              </tr>
+              <tr>
+                <th scope="row">v10 <small>m s⁻¹</small></th>
+                <td>1,802</td><td>3,803</td><td>1,559</td><td class="best unet-col">0,749</td>
+                <td>4,956</td><td>3,804</td><td class="best">3,767</td><td class="unet-col">3,941</td><td class="delta-good">+20,5 %</td>
+              </tr>
+              <tr>
+                <th scope="row">z500 <small>m² s⁻²</small></th>
+                <td>220,055</td><td>841,495</td><td>180,998</td><td class="best unet-col">105,834</td>
+                <td>923,756</td><td>842,012</td><td>801,860</td><td class="best unet-col">721,425</td><td class="delta-good">+21,9 %</td>
+              </tr>
+              <tr>
+                <th scope="row">t850 <small>K</small></th>
+                <td>1,193</td><td>3,393</td><td>1,035</td><td class="best unet-col">0,773</td>
+                <td>3,996</td><td class="best">3,392</td><td>3,554</td><td class="unet-col">3,406</td><td class="delta-good">+14,8 %</td>
+              </tr>
+              <tr>
+                <th scope="row">tp6 <small>mm/6 h</small></th>
+                <td>0,910</td><td>1,330</td><td>0,801</td><td class="best unet-col">0,550</td>
+                <td>1,724</td><td>1,331</td><td class="best">1,300</td><td class="unet-col">2,060</td><td class="delta-bad">−19,5 %</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note reveal">
+          Δ positif = le U-Net réduit la RMSE par rapport à la persistance. Un Δ négatif est un
+          échec réel, conservé tel quel. Précipitations affichées en mm/6 h (les JSON stockent
+          l'unité native ERA5, en mètres).
+        </p>
+
+        <details class="ref reveal">
+          <summary>Contexte : références publiques WeatherBench 2 (2020, échéance 6 h)</summary>
+          <div class="table-wrap">
+            <table>
+              <caption>RMSE 6 h publiés par WeatherBench 2, lus depuis les fichiers de référence locaux.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Persistance WB2</th>
+                  <th scope="col">Climatologie WB2</th>
+                  <th scope="col">HRES (IFS)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">t2m <small>K</small></th><td>2,629</td><td>2,405</td><td>0,597</td></tr>
+                <tr><th scope="row">msl <small>Pa</small></th><td>245,561</td><td>704,766</td><td>32,177</td></tr>
+                <tr><th scope="row">u10 <small>m s⁻¹</small></th><td>1,493</td><td>3,432</td><td>0,298</td></tr>
+                <tr><th scope="row">v10 <small>m s⁻¹</small></th><td>1,807</td><td>3,609</td><td>0,312</td></tr>
+                <tr><th scope="row">z500 <small>m² s⁻²</small></th><td>220,076</td><td>798,821</td><td>22,303</td></tr>
+                <tr><th scope="row">t850 <small>K</small></th><td>1,169</td><td>3,228</td><td>0,412</td></tr>
+                <tr><th scope="row">tp6 <small>mm/6 h</small></th><td>0,873</td><td>1,252</td><td>0,564</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Réserve : WeatherBench 2 évalue sur les initialisations 00/12 UTC, alors que notre jeu
+            de test garde 00/06/12/18 UTC. Ces chiffres sont un ordre de grandeur, pas un
+            classement strict ; notre persistance et notre climatologie sont recalculées sur
+            exactement notre jeu de test.
+          </p>
+        </details>
+      </div>
+    </section>
+
+    <!-- ================= ROLLOUT ================= -->
+    <section class="section section-alt" id="rollout">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Sonde de stabilité · 30 jours</span>
+          <h2>À 72 h, il tient. À 30 jours, il diverge.</h2>
+          <p>
+            Quatre états initiaux (1<sup>er</sup> janvier, avril, juillet et octobre 2020), 120 pas
+            de 6 h enchaînés sans vérité intermédiaire. Le rollout reste numériquement fini, mais
+            il devient physiquement absurde. C'est un résultat de diagnostic, pas une projection
+            climatique.
+          </p>
+        </div>
+
+        <div class="rollout-grid">
+          <div class="card panel reveal">
+            <div class="results-top">
+              <div>
+                <h3>Croissance de l'erreur</h3>
+                <p class="sub">RMSE sur 30 jours, échelle logarithmique — U-Net contre persistance.</p>
+              </div>
+              <div class="tabs" id="rollout-var" role="group" aria-label="Variable du rollout">
+                <button class="tab" type="button" data-rvar="t2m" aria-pressed="true">t2m <small>K</small></button>
+                <button class="tab" type="button" data-rvar="z500" aria-pressed="false">z500 <small>m²/s²</small></button>
+              </div>
+            </div>
+            <div id="rollout-chart" role="img" aria-label="Graphique du RMSE du rollout sur 30 jours"></div>
+            <div class="chart-legend" id="rollout-legend"></div>
+          </div>
+
+          <div class="rollout-side">
+            <div class="alarm reveal">
+              <span class="alarm-tag">⚠ Verdict · physiquement plausible : non</span>
+              <h3>Un rollout fini n'est pas une preuve de stabilité.</h3>
+              <p>
+                La température à 2 m sort de toute plage terrestre réaliste. Former un modèle
+                déterministe sur un seul pas ne suffit pas à produire une simulation longue
+                stable : l'erreur s'accumule, la moyenne globale dérive et le champ se dégrade.
+              </p>
+              <div class="range-bar">
+                <div class="range-row"><span>Valeurs finies</span><b>Oui</b></div>
+                <div class="range-row"><span>Plage globale de t2m</span><b>−174,1 → 797,2 K</b></div>
+                <div class="range-track" aria-hidden="true"><div class="range-fill"></div></div>
+              </div>
+              <div class="kv">
+                <div><dt>Jour 1 · t2m</dt><dd>1,72 K</dd></div>
+                <div><dt>Jour 5 · t2m</dt><dd>5,36 K</dd></div>
+                <div><dt>Jour 30 · t2m</dt><dd>73,6 K</dd></div>
+              </div>
+              <p style="margin-top:12px;font-size:12.5px;color:#e7b9b9;">
+                Persistance aux mêmes échéances : 1,70 K · 2,79 K · 4,13 K.
+              </p>
+            </div>
+
+            <div class="card panel reveal">
+              <h3>Dérive de la moyenne globale (t2m)</h3>
+              <p class="sub">Biais modèle − ERA5 au fil des 30 jours, par départ saisonnier.</p>
+              <div id="drift-chart" role="img" aria-label="Graphique du biais de la moyenne globale de t2m sur 30 jours"></div>
+              <div class="bias-list">
+                <div class="bias-item"><span>1<sup>er</sup> janv.</span><div class="bias-bar"><span style="width:61.8%"></span></div><b>+14,66 K</b></div>
+                <div class="bias-item"><span>1<sup>er</sup> avril</span><div class="bias-bar"><span style="width:72.5%"></span></div><b>+17,19 K</b></div>
+                <div class="bias-item"><span>1<sup>er</sup> juil.</span><div class="bias-bar"><span style="width:77.6%"></span></div><b>+18,41 K</b></div>
+                <div class="bias-item"><span>1<sup>er</sup> oct.</span><div class="bias-bar"><span style="width:100%"></span></div><b>+23,72 K</b></div>
+              </div>
+              <p class="sub" style="margin:14px 0 0;">Biais moyen de la dernière semaine de rollout.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="chips reveal">
+          <span class="chip"><b>z500 à 30 jours</b> 12 185 m² s⁻² (U-Net) contre 1 163 (persistance)</span>
+          <span class="chip warn"><b>Entraînement</b> un seul pas ; le multi-pas existe mais n'a pas été validé à grande échelle</span>
+          <span class="chip warn"><b>Ce que ce n'est pas</b> une expérience CMIP6, ni une prévision saisonnière</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= INCERTITUDE ================= -->
+    <section class="section" id="incertitude">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Incertitude</span>
+          <h2>Un diagnostic probabiliste, pas un ensemble opérationnel</h2>
+          <p>
+            Huit membres obtenus en perturbant l'état initial par un bruit gaussien lissé
+            (0,10 écart-type d'entraînement), sur 363 états de test (un sur quatre). Un ratio
+            dispersion/RMSE proche de 1 est souhaitable ; au-dessus, l'ensemble est
+            surdispersé, en dessous, sous-dispersé.
+          </p>
+        </div>
+
+        <div class="uncertainty-grid">
+          <div class="card panel reveal">
+            <h3>Ratio dispersion / RMSE à 72 h</h3>
+            <p class="sub">Tous les membres sont sous-dispersés à cette échéance : l'incertitude est sous-estimée. Le repère vertical marque 1, la valeur idéale.</p>
+            <div class="ratio-bars" id="ratio-bars"></div>
+            <div class="ratio-axis" aria-hidden="true">
+              <div></div>
+              <div><span style="left:0%">0</span><span style="left:50%">0,75</span><span style="left:100%">1,5</span></div>
+              <div></div>
+            </div>
+            <div class="note-box">
+              <b>À 6 h, c'est l'inverse :</b> le ratio va de 0,29 (tp6) à 1,69 (z500), avec le
+              bruit initial encore peu amplifié par la dynamique. Un ratio proche de 1 ici ne
+              prouverait de toute façon pas une bonne prévision des extrêmes.
+            </div>
+            <div class="note-box">
+              <b>Sonde MC-dropout (6 h) :</b> ratio dispersion/RMSE de 0,00 à 0,02. Le réseau est
+              presque déterministe sous dropout : cela mesure l'incertitude épistémique du modèle,
+              pas l'incertitude chaotique liée aux conditions initiales. Conservé comme sonde
+              secondaire, sans prétention de calibration.
+            </div>
+          </div>
+
+          <div class="card panel reveal">
+            <h3>CRPS de l'ensemble par variable</h3>
+            <p class="sub">Unités natives de chaque variable (mm/6 h pour tp6), sans correction de calibration.</p>
+            <div class="table-wrap table-compact" style="margin-top:0;border-radius:14px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Variable</th>
+                    <th scope="col">CRPS 6 h</th>
+                    <th scope="col">disp./RMSE 6 h</th>
+                    <th scope="col">CRPS 72 h</th>
+                    <th scope="col">disp./RMSE 72 h</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">t2m</th><td>0,614</td><td>1,26</td><td>2,004</td><td>0,46</td></tr>
+                  <tr><th scope="row">msl</th><td>58,788</td><td>1,11</td><td>376,261</td><td>0,43</td></tr>
+                  <tr><th scope="row">u10</th><td>0,434</td><td>0,62</td><td>2,050</td><td>0,48</td></tr>
+                  <tr><th scope="row">v10</th><td>0,439</td><td>0,58</td><td>2,097</td><td>0,49</td></tr>
+                  <tr><th scope="row">z500</th><td>96,075</td><td>1,69</td><td>393,767</td><td>0,47</td></tr>
+                  <tr><th scope="row">t850</th><td>0,531</td><td>1,23</td><td>1,957</td><td>0,50</td></tr>
+                  <tr><th scope="row">tp6 <small>mm/6 h</small></th><td>0,200</td><td>0,29</td><td>0,748</td><td>0,44</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="note-box">
+              <b>Extrêmes lissés :</b> à 72 h, sur les 5 % de cellules aux anomalies les plus
+              fortes, le U-Net restitue 83 % de l'amplitude observée pour <code>t2m</code> et 71 %
+              pour <code>z500</code>. La RMSE des queues atteint 6,82 K et 1 356 m² s⁻². Audit
+              global et grossier : ni catalogue de cyclones, ni suivi de vagues de chaleur.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GALERIE ================= -->
+    <section class="section section-alt" id="galerie">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Galerie</span>
+          <h2>Les figures du rapport, sans retouche</h2>
+          <p>
+            Cartes, courbes et animation proviennent directement de <code>reports/figures/</code>.
+            Cliquez sur une figure pour l'agrandir.
+          </p>
+        </div>
+
+        <div class="gallery reveal">
+          <figure class="fig wide">
+            <button type="button" data-full="assets/figures/t2m_maps_72h.png" data-caption="Température à 2 m à 72 h, cas de test 2020 : vérité ERA5, persistance, climatologie, régression linéaire et prévision U-Net. Le champ du U-Net reste lisse et les structures fines sont atténuées." aria-label="Agrandir : cartes de température à 2 m à 72 h">
+              <img src="assets/figures/t2m_maps_72h.png" alt="Cinq cartes mondiales de température à 2 m à 72 h : vérité ERA5, persistance, climatologie, régression linéaire et prévision U-Net." loading="lazy">
+            </button>
+            <figcaption><b>Température à 2 m à 72 h</b>Vérité ERA5, persistance, climatologie, régression linéaire et prévision U-Net pour un cas de test 2020. Le champ du U-Net reste lisse.</figcaption>
+          </figure>
+
+          <figure class="fig">
+            <button type="button" data-full="assets/figures/t2m_rollout.gif" data-caption="Animation d'un rollout de 30 jours : à gauche la vérité ERA5, à droite le U-Net. L'erreur et la dérive de la température à 2 m s'accumulent jusqu'à des valeurs non physiques." aria-label="Agrandir : animation du rollout de température sur 30 jours">
+              <img src="assets/figures/t2m_rollout.gif" alt="Animation en deux panneaux comparant la vérité ERA5 et le U-Net au fil d'un rollout de 30 jours de la température à 2 m." loading="lazy">
+            </button>
+            <figcaption><b>Rollout de 30 jours (animation)</b>Vérité ERA5 à gauche, U-Net à droite : l'erreur et la dérive s'accumulent jusqu'à devenir physiquement absurdes.</figcaption>
+          </figure>
+
+          <figure class="fig">
+            <button type="button" data-full="assets/figures/rmse_by_lead.png" data-caption="RMSE par échéance de 6 h à 72 h pour le U-Net et les trois baselines." aria-label="Agrandir : RMSE par échéance">
+              <img src="assets/figures/rmse_by_lead.png" alt="Courbes de RMSE en fonction de l'échéance pour le U-Net, la persistance, la climatologie et la régression linéaire." loading="lazy">
+            </button>
+            <figcaption><b>RMSE par échéance</b>Un panneau par variable : U-Net et trois baselines de 6 h à 72 h, pondérés par la latitude.</figcaption>
+          </figure>
+
+          <figure class="fig">
+            <button type="button" data-full="assets/figures/acc_by_lead.png" data-caption="Corrélation des anomalies (ACC) par échéance : le U-Net garde l'avantage jusqu'à 72 h, avec un écart qui se réduit." aria-label="Agrandir : ACC par échéance">
+              <img src="assets/figures/acc_by_lead.png" alt="Courbes de corrélation des anomalies par échéance pour le U-Net et les baselines." loading="lazy">
+            </button>
+            <figcaption><b>ACC par échéance</b>Corrélation des anomalies par rapport à la climatologie d'entraînement.</figcaption>
+          </figure>
+
+          <figure class="fig">
+            <button type="button" data-full="assets/figures/rollout_rmse.png" data-caption="Croissance de la RMSE sur 30 jours de rollout, un panneau par variable : U-Net (rouge) contre persistance (gris)." aria-label="Agrandir : RMSE du rollout sur 30 jours">
+              <img src="assets/figures/rollout_rmse.png" alt="Sept panneaux montrant la RMSE du U-Net et de la persistance sur 30 jours de rollout, variable par variable." loading="lazy">
+            </button>
+            <figcaption><b>RMSE du rollout sur 30 jours</b>Un panneau par variable. L'erreur du U-Net s'envole après la première semaine ; la persistance reste bornée.</figcaption>
+          </figure>
+
+          <figure class="fig">
+            <button type="button" data-full="assets/figures/rollout_t2m_drift.png" data-caption="Dérive de la température globale moyenne sur 30 jours : U-Net (traits pleins) contre vérité ERA5 (pointillés) pour les quatre départs saisonniers." aria-label="Agrandir : dérive de la température globale">
+              <img src="assets/figures/rollout_t2m_drift.png" alt="Graphique de la température moyenne globale à 2 m sur 30 jours : courbes du U-Net et de la vérité ERA5 en pointillés pour quatre dates de départ." loading="lazy">
+            </button>
+            <figcaption><b>Dérive de la moyenne globale</b>U-Net (traits pleins) contre vérité ERA5 (pointillés) pour quatre départs : le biais de la dernière semaine atteint +14,7 à +23,7 K.</figcaption>
+          </figure>
+
+          <figure class="fig">
+            <button type="button" data-full="assets/figures/t2m_spectrum_72h.png" data-caption="Spectre zonal à 72 h : diagnostic visuel non calibré, pas une mesure de turbulence." aria-label="Agrandir : spectre zonal à 72 h">
+              <img src="assets/figures/t2m_spectrum_72h.png" alt="Graphique du spectre zonal de la température à 2 m à 72 h comparant le U-Net et la vérité ERA5." loading="lazy">
+            </button>
+            <figcaption><b>Spectre zonal à 72 h</b>Échelle log-log : le U-Net perd de la puissance aux petites échelles. Diagnostic visuel non calibré, pas une mesure de turbulence.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LIMITES ================= -->
+    <section class="section" id="limites">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Limites et honnêteté scientifique</span>
+          <h2>Ce que ce projet ne prétend pas être</h2>
+          <p>
+            Un score agrégé peut cacher beaucoup de choses. Voici les limites explicites du
+            modèle, telles qu'elles figurent dans la carte de modèle et les rapports.
+          </p>
+        </div>
+
+        <div class="limits reveal">
+          <article class="limit">
+            <span class="limit-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M3 10h14M10 2.5c3 3 3 12 0 15M10 2.5c-3 3-3 12 0 15" stroke="currentColor" stroke-width="1.3"/></svg>
+            </span>
+            <h3>Pas un modèle climatique</h3>
+            <p>Aucun cycle du carbone, aucun forçage radiatif, aucun couplage océan-atmosphère, aucune chimie. Le modèle apprend les biais d'ERA5 sur 2010–2017 et <b>ne sait pas extrapoler un climat plus chaud</b>.</p>
+          </article>
+          <article class="limit">
+            <span class="limit-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2.5 15.5 7 9l3.5 3L15 5l2.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Les extrêmes sont lissés</h3>
+            <p>Une régression déterministe rapproche les valeurs moyennes. À 72 h, l'amplitude des queues n'est restituée qu'à <b>83 % (t2m)</b> et <b>71 % (z500)</b>. Aucune compétence sur les cyclones ou canicules n'est établie.</p>
+          </article>
+          <article class="limit">
+            <span class="limit-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 5c2-2 4 2 7 0s5-2 7 0M3 10c2-2 4 2 7 0s5-2 7 0M3 15c2-2 4 2 7 0s5-2 7 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Divergence en rollout long</h3>
+            <p>À 30 jours, la RMSE de <code>t2m</code> atteint <b>73,6 K</b> contre 4,1 K pour la persistance. Un rollout fini n'est pas une stabilité climatique : c'est un mode de défaillance documenté.</p>
+          </article>
+          <article class="limit">
+            <span class="limit-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M3 8h14M8 3v14" stroke="currentColor" stroke-width="1.4"/></svg>
+            </span>
+            <h3>Résolution trop grossière</h3>
+            <p>5,625° (64×32), pôles exclus, <b>aucune descente d'échelle</b>. Inutilisable pour une prévision régionale ou locale, et non évalué sur les phénomènes convectifs.</p>
+          </article>
+          <article class="limit">
+            <span class="limit-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5v15M4 6l12 8M16 6 4 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/></svg>
+            </span>
+            <h3>Ni assimilation, ni conservation</h3>
+            <p>Le modèle part d'un état ERA5 parfait, pas d'observations. Aucun schéma de conservation de la masse ou de l'énergie n'est implémenté ; la pluie est seulement bornée à zéro pendant l'évaluation.</p>
+          </article>
+          <article class="limit">
+            <span class="limit-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 16V9M10 16V4M16 16v-5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Une seule graine, un seul run</h3>
+            <p>Pas d'intervalles de confiance sur les scores, pas de balayage d'hyperparamètres, un seul jeu de test. L'ensemble de 8 membres est un <b>diagnostic non calibré</b>, pas une prévision d'ensemble opérationnelle.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REPRODUCTION ================= -->
+    <section class="section section-alt" id="reproduction">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Reproduire</span>
+          <h2>Tout est régénérable depuis les scripts</h2>
+          <p>
+            Les chiffres de ce site ne sont pas saisis à la main : ils sont exportés depuis les
+            JSON produits par l'évaluation, le rollout et l'entraînement.
+          </p>
+        </div>
+
+        <div class="repro-grid">
+          <div class="card code-card reveal">
+            <div class="code-head">
+              <span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>bash · Python 3.11 ou 3.12</span>
+              <button class="copy-btn" id="copy-btn" type="button" data-copy="repro-code">Copier</button>
+            </div>
+            <pre id="repro-code"><code><span class="c"># 1. Environnement et dépendances</span>
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+python -m pip install -e ".[dev]"
+
+<span class="c"># 2. Données bornées (lire la licence ERA5 avant d'accepter)</span>
+python scripts/download_wb2.py --accept-license
+python scripts/download_reference.py
+
+<span class="c"># 3. Entraîner, évaluer sur 2020, sonder 30 jours</span>
+python scripts/train.py
+python scripts/evaluate.py
+python scripts/rollout.py
+
+<span class="c"># 4. Régénérer le README et les données de ce site</span>
+python scripts/render_readme.py
+python scripts/export_site_data.py</code></pre>
+          </div>
+
+          <div class="repro-side">
+            <div class="repro-note reveal">
+              <h3>Bon à savoir</h3>
+              <ul>
+                <li>Sans installation éditable, préfixer les commandes par <code>PYTHONPATH=src</code>.</li>
+                <li>Le NetCDF ERA5 pèse environ 0,9 Go et les checkpoints ne sont pas versionnés.</li>
+                <li>Les tests utilisent des données synthétiques et ne téléchargent rien : <code>ruff check .</code> puis <code>pytest -q</code>.</li>
+                <li>Sous Windows, activer l'environnement avec <code>.venv/Scripts/activate</code>.</li>
+              </ul>
+            </div>
+            <div class="repro-note reveal">
+              <h3>Sources de vérité</h3>
+              <ul>
+                <li><code>reports/eval.json</code> — RMSE, ACC, extrêmes, références WB2, ensemble.</li>
+                <li><code>reports/rollout.json</code> — rollout 30 jours, dérive, verdict.</li>
+                <li><code>reports/train_summary.json</code> — hyperparamètres et historique de loss.</li>
+                <li><code>reports/figures/</code> — les sept figures de la galerie.</li>
+              </ul>
+            </div>
+            <div class="repro-note reveal">
+              <h3>Licence</h3>
+              <p>Code sous licence MIT. Les données ERA5 / WeatherBench 2 restent soumises à la licence Copernicus et ne sont pas redistribuées ici.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="#accueil" style="margin-bottom:12px;">
+            <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+              <rect x="1" y="1" width="38" height="38" rx="11" fill="#0e1e33" stroke="rgba(79,227,193,.45)"/>
+              <circle cx="20" cy="20" r="11.5" fill="none" stroke="#4fe3c1" stroke-width="2"/>
+              <path d="M8.5 20h23M20 8.5c5 4.5 5 18.5 0 23M20 8.5c-5 4.5-5 18.5 0 23M11 13.5c5 2.2 13 2.2 18 0M11 26.5c5-2.2 13-2.2 18 0" fill="none" stroke="#6aa9ff" stroke-width="1.3" opacity=".85"/>
+              <circle cx="27.5" cy="14" r="2.6" fill="#f5b84b"/>
+            </svg>
+            <span>ClimateSim<small>U-Net · WeatherBench 2</small></span>
+          </a>
+          <p>
+            Projet de recherche et d'apprentissage : prévision déterministe à basse résolution,
+            baselines honnêtes et échecs documentés. Ne pas utiliser pour des alertes, des
+            décisions de sécurité ou des projections climatiques. Référence des données : Rasp
+            et al., <em>WeatherBench 2</em>, JAMES, 2024.
+          </p>
+        </div>
+        <ul class="footer-links">
+          <li><a href="#methode">Méthode</a></li>
+          <li><a href="#resultats">Résultats</a></li>
+          <li><a href="#rollout">Rollout 30 jours</a></li>
+          <li><a href="#incertitude">Incertitude</a></li>
+          <li><a href="#galerie">Galerie</a></li>
+          <li><a href="#limites">Limites</a></li>
+          <li><a href="#reproduction">Reproduire</a></li>
+        </ul>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 ClimateSim · Code MIT · Données ERA5 © Copernicus</span>
+        <span>Site statique, sans traqueur ni dépendance externe.</span>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-label="Figure agrandie">
+    <div class="lightbox-inner">
+      <div class="lightbox-img">
+        <img id="lightbox-img" src="" alt="">
+      </div>
+      <div class="lightbox-bar">
+        <p id="lightbox-caption"></p>
+        <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Fermer la figure">✕</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
