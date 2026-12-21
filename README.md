@@ -127,8 +127,8 @@ python -m http.server 8000 --directory site
 ```text
 .
 ├── configs/default.yaml        # data splits, model and training hyperparameters
-├── src/climatesim/             # data, baselines, model, training, metrics, evaluation, plots
-├── scripts/                    # download, train, evaluate, rollout, render README, export site
+├── src/climatesim/             # data, baselines, model, training, metrics, evaluation, plots, site view model
+├── scripts/                    # download, train, evaluate, rollout, render README, export site (I/O + template)
 ├── tests/                      # synthetic-data unit and regression tests
 ├── reports/                    # eval.json, rollout.json, train_summary.json, markdown reports, figures
 ├── docs/                       # data notes, experiment log, showcase screenshot
@@ -188,7 +188,7 @@ Full results are in [reports/eval.md](reports/eval.md), [reports/rollout.md](rep
 ruff check . && pytest -q
 ```
 
-Tests use synthetic data and download nothing. CI ([GitHub Actions](.github/workflows/ci.yml)) installs CPU PyTorch, runs `ruff check .` and `pytest -q`. The showcase site is deployed to GitHub Pages by [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every push to `main`.
+Tests use synthetic data and download nothing. CI ([GitHub Actions](.github/workflows/ci.yml)) installs CPU PyTorch, runs `ruff check .`, `pytest -q` and `python scripts/export_site_data.py --check` so the committed site cannot drift from the reports. `src/climatesim/site_content.py` derives every displayed value, table body and the chart payload from `reports/*.json`; `scripts/export_site_data.py` only handles files and templating. The showcase site is deployed to GitHub Pages by [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every push to `main`.
 
 ## Roadmap
 

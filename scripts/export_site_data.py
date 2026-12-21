@@ -1,8 +1,14 @@
-"""Export reports to the static site and keep every displayed number in sync.
+"""Write the showcase site from reports and verify it never drifts.
 
-The script is the single owner of the numbers shown in ``site/index.html`` and of
-the chart payload in ``site/assets/data.js``. It reads ``reports/eval.json``,
-``reports/rollout.json``, ``reports/train_summary.json`` and ``reports/figures/``.
+Pure report-to-display derivation lives in ``climatesim.site_content``; this
+module owns the filesystem side: paths, loading the JSON reports, applying
+values to the HTML template (``data-num`` spans and ``ROWS`` markers),
+serialising the chart payload and syncing figures.
+
+Data flow::
+
+    reports/*.json → climatesim.site_content (numbers, rows, payload)
+                   → site/index.html, site/assets/data.js, site/assets/figures/
 
 Usage:
     python scripts/export_site_data.py          # regenerate the site
@@ -18,6 +24,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from climatesim.site_content import chart_payload, inline_numbers, table_rows
+
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
 SITE = ROOT / "site"
@@ -26,50 +34,12 @@ DATA_PATH = SITE / "assets" / "data.js"
 FIGURES_SRC = REPORTS / "figures"
 FIGURES_DST = SITE / "assets" / "figures"
 
-NBSP = "\u202f"
-MINUS = "\u2212"
-TP6_SCALE = 1000.0
-UNITS = {
-    "t2m": "K",
-    "msl": "Pa",
-    "u10": "m s⁻¹",
-    "v10": "m s⁻¹",
-    "z500": "m² s⁻²",
-    "t850": "K",
-    "tp6": "mm/6 h",
-}
-BIAS_LABELS = (
-    "1<sup>er</sup> janv.",
-    "1<sup>er</sup> avril",
-    "1<sup>er</sup> juil.",
-    "1<sup>er</sup> oct.",
-)
 NUMBER_RE = re.compile(r'(<span data-num="([a-z0-9_]+)">)(.*?)(</span>)', re.DOTALL)
 
 
 # ---------------------------------------------------------------------------
-# Formatting helpers (French typography, matching the page)
+# Inputs and outputs
 # ---------------------------------------------------------------------------
-
-
-def _scale(variable: str) -> float:
-    """Precipitation is stored in metres in the reports and shown in mm/6 h."""
-    return TP6_SCALE if variable == "tp6" else 1.0
-
-
-def fmt(value: float, decimals: int = 3, *, signed: bool = False) -> str:
-    text = f"{value:+,.{decimals}f}" if signed else f"{value:,.{decimals}f}"
-    text = text.replace(",", NBSP).replace(".", ",")
-    if text.startswith("-"):
-        text = MINUS + text[1:]
-    return text
-
-
-def _scale_rows(rows: list[list[float]], variables: list[str]) -> list[list[float]]:
-    return [
-        [round(value * _scale(var), 6) for var, value in zip(variables, row, strict=True)]
-        for row in rows
-    ]
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -79,37 +49,20 @@ def _load(name: str) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-# ---------------------------------------------------------------------------
-# Chart payload (only what site/assets/app.js reads)
-# ---------------------------------------------------------------------------
+def _rel(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
 
 
-def build_payload(evaluation: dict[str, Any], rollout: dict[str, Any]) -> dict[str, Any]:
-    variables = evaluation["variables"]
-    methods = {
-        name: {
-            "rmse": _scale_rows(data["rmse"], variables),
-            "acc": data["acc"],
-        }
-        for name, data in evaluation["methods"].items()
-    }
-    return {
-        "meta": {
-            "variables": variables,
-            "lead_times_hours": evaluation["lead_times_hours"],
-        },
-        "methods": methods,
-        "ensemble": {
-            "spread_error_ratio": evaluation["ensemble"]["spread_error_ratio"],
-        },
-        "rollout": {
-            "lead_days": rollout["lead_days"],
-            "rmse_unet": _scale_rows(rollout["rmse_unet"], variables),
-            "rmse_persistence": _scale_rows(rollout["rmse_persistence"], variables),
-            "global_mean_unet": rollout["global_mean_unet"],
-            "global_mean_truth": rollout["global_mean_truth"],
-        },
-    }
+def read_figures() -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in sorted(FIGURES_SRC.iterdir()) if p.is_file()}
+
+
+# ---------------------------------------------------------------------------
+# Templating: fill the template's value slots, keep everything else verbatim
+# ---------------------------------------------------------------------------
 
 
 def render_data_js(payload: dict[str, Any]) -> str:
@@ -119,221 +72,6 @@ def render_data_js(payload: dict[str, Any]) -> str:
         "// Do not edit by hand: re-run the script after a new evaluation.\n"
         f"window.CLIMATESIM = {body};\n"
     )
-
-
-# ---------------------------------------------------------------------------
-# Table / list bodies rendered from the reports
-# ---------------------------------------------------------------------------
-
-RMSE_ORDER = ("persistence", "climatology", "linear", "unet")
-
-
-def render_rmse_rows(evaluation: dict[str, Any]) -> str:
-    variables = evaluation["variables"]
-    leads = evaluation["lead_times_hours"]
-    first, last = 0, len(leads) - 1
-    methods = evaluation["methods"]
-    rows = []
-    for i, variable in enumerate(variables):
-        cells_first = []
-        values_first = [float(methods[m]["rmse"][first][i]) for m in RMSE_ORDER]
-        best_first = min(values_first)
-        for method, value in zip(RMSE_ORDER, values_first, strict=True):
-            classes = (["best"] if value == best_first else []) + (
-                ["unet-col"] if method == "unet" else []
-            )
-            attr = f' class="{" ".join(classes)}"' if classes else ""
-            cells_first.append(f"<td{attr}>{fmt(value * _scale(variable))}</td>")
-
-        cells_last = []
-        values_last = [float(methods[m]["rmse"][last][i]) for m in RMSE_ORDER]
-        best_last = min(values_last)
-        for method, value in zip(RMSE_ORDER, values_last, strict=True):
-            classes = (["best"] if value == best_last else []) + (
-                ["unet-col"] if method == "unet" else []
-            )
-            attr = f' class="{" ".join(classes)}"' if classes else ""
-            cells_last.append(f"<td{attr}>{fmt(value * _scale(variable))}</td>")
-
-        persistence = float(methods["persistence"]["rmse"][last][i])
-        unet = float(methods["unet"]["rmse"][last][i])
-        delta = (persistence - unet) / persistence * 100.0
-        delta_class = "delta-good" if delta >= 0 else "delta-bad"
-        cells_last.append(f'<td class="{delta_class}">{fmt(delta, 1, signed=True)} %</td>')
-
-        rows.append(
-            "              <tr>\n"
-            f'                <th scope="row">{variable} <small>{UNITS[variable]}</small></th>\n'
-            f"                {''.join(cells_first)}\n"
-            f"                {''.join(cells_last)}\n"
-            "              </tr>"
-        )
-    return "\n".join(rows)
-
-
-def render_wb2_rows(evaluation: dict[str, Any]) -> str:
-    variables = evaluation["variables"]
-    reference = evaluation["reference"]
-    columns = ("persistence", "climatology", "hres")
-    rows = []
-    for variable in variables:
-        cells = "".join(
-            f"<td>{fmt(float(reference[column][variable]) * _scale(variable))}</td>"
-            for column in columns
-        )
-        rows.append(
-            f'                <tr><th scope="row">{variable} <small>{UNITS[variable]}</small></th>'
-            f"{cells}</tr>"
-        )
-    return "\n".join(rows)
-
-
-def render_crps_rows(evaluation: dict[str, Any]) -> str:
-    variables = evaluation["variables"]
-    ensemble = evaluation["ensemble"]
-    leads = ensemble["lead_times_hours"]
-    first, last = 0, len(leads) - 1
-    rows = []
-    for variable in variables:
-        scale = _scale(variable)
-        header = (
-            f'<th scope="row">{variable} <small>{UNITS[variable]}</small></th>'
-            if variable == "tp6"
-            else f'<th scope="row">{variable}</th>'
-        )
-        cells = (
-            fmt(float(ensemble["crps"][variable][first]) * scale),
-            fmt(float(ensemble["spread_error_ratio"][variable][first]), 2),
-            fmt(float(ensemble["crps"][variable][last]) * scale),
-            fmt(float(ensemble["spread_error_ratio"][variable][last]), 2),
-        )
-        rows.append(
-            "                  <tr>" + header + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
-        )
-    return "\n".join(rows)
-
-
-def render_bias_rows(rollout: dict[str, Any]) -> str:
-    values = [float(v) for v in rollout["final_week_t2m_bias"].values()]
-    peak = max(values) if values else 1.0
-    rows = []
-    for label, value in zip(BIAS_LABELS, values, strict=False):
-        width = max(0.0, value) / peak * 100.0 if peak > 0 else 0.0
-        width_text = f"{width:.1f}"
-        if width_text.endswith(".0"):
-            width_text = width_text[:-2]
-        rows.append(
-            f'                <div class="bias-item"><span>{label}</span><div class="bias-bar">'
-            f'<span style="width:{width_text}%"></span></div>'
-            f"<b>{fmt(value, 2, signed=True)} K</b></div>"
-        )
-    return "\n".join(rows)
-
-
-# ---------------------------------------------------------------------------
-# Inline numbers (replaces the content of <span data-num="..."> elements)
-# ---------------------------------------------------------------------------
-
-
-def render_numbers(
-    evaluation: dict[str, Any],
-    rollout: dict[str, Any],
-    training: dict[str, Any],
-) -> dict[str, str]:
-    variables = evaluation["variables"]
-    leads = evaluation["lead_times_hours"]
-    first, last = 0, len(leads) - 1
-    methods = evaluation["methods"]
-    ensemble = evaluation["ensemble"]
-    probabilistic = evaluation["probabilistic"]
-    extremes = evaluation["extremes"]
-    total = len(variables)
-
-    def better_than(model: str, baseline: str, lead: int) -> int:
-        return sum(
-            float(methods[model]["rmse"][lead][i]) < float(methods[baseline]["rmse"][lead][i])
-            for i in range(total)
-        )
-
-    unet_best_first = sum(
-        all(
-            float(methods["unet"]["rmse"][first][i]) < float(methods[base]["rmse"][first][i])
-            for base in ("persistence", "climatology", "linear")
-        )
-        for i in range(total)
-    )
-
-    # Rollout marks follow the report convention: the end of the 4 * day-th step.
-    steps = int(rollout["steps"])
-
-    def mark(day: int) -> int:
-        return min(steps, 4 * day) - 1
-
-    t2m = variables.index("t2m")
-    ratios_first = {v: float(ensemble["spread_error_ratio"][v][first]) for v in variables}
-    ratio_min_var = min(ratios_first, key=lambda v: ratios_first[v])
-    ratio_max_var = max(ratios_first, key=lambda v: ratios_first[v])
-    mc_ratios = [
-        float(probabilistic["spread"][v]) / float(probabilistic["rmse"][v]) for v in variables
-    ]
-    biases = [float(v) for v in rollout["final_week_t2m_bias"].values()]
-
-    return {
-        # Hero and method
-        "params_m": fmt(float(training["parameters"]) / 1e6, 2),
-        "params_full": fmt(float(training["parameters"]), 0),
-        "test_samples": fmt(float(evaluation["test_samples"]), 0),
-        "test_year": str(evaluation["test_years"][0]),
-        "lead_first": str(leads[first]),
-        "lead_last": str(leads[last]),
-        "lead_count": str(len(leads)),
-        "split_train": fmt(float(training["data"]["splits"]["train"]["samples"]), 0),
-        "split_val": fmt(float(training["data"]["splits"]["val"]["samples"]), 0),
-        "epochs": str(len(training["history"])),
-        "best_epoch": str(training["best_epoch"]),
-        "val_loss": fmt(float(training["best_val_loss"]), 6),
-        "ensemble_members": str(ensemble["members"]),
-        "ensemble_samples": str(ensemble["samples"]),
-        "ensemble_noise": fmt(float(ensemble["noise_scale_std"]), 2),
-        # Result chips
-        "chip_6h_all": f"{unet_best_first}/{total}",
-        "chip_72h_persistence": f"{better_than('unet', 'persistence', last)}/{total}",
-        "chip_72h_climatology": f"{better_than('climatology', 'unet', last)}/{total}",
-        "chip_72h_linear": f"{better_than('linear', 'unet', last)}/{total}",
-        # Rollout alarm and chips
-        "rollout_days": str(rollout["days"]),
-        "rollout_steps": str(steps),
-        "t2m_min": fmt(float(rollout["t2m_min"]), 1),
-        "t2m_max": fmt(float(rollout["t2m_max"]), 1),
-        "rollout_t2m_d1": fmt(float(rollout["rmse_unet"][mark(1)][t2m]), 2),
-        "rollout_t2m_d5": fmt(float(rollout["rmse_unet"][mark(5)][t2m]), 2),
-        "rollout_t2m_d30": fmt(float(rollout["final_day_rmse_unet"]["t2m"]), 1),
-        "pers_t2m_d1": fmt(float(rollout["rmse_persistence"][mark(1)][t2m]), 2),
-        "pers_t2m_d5": fmt(float(rollout["rmse_persistence"][mark(5)][t2m]), 2),
-        "pers_t2m_d30": fmt(float(rollout["final_day_rmse_persistence"]["t2m"]), 1),
-        "pers_t2m_d30_exact": fmt(float(rollout["final_day_rmse_persistence"]["t2m"]), 2),
-        "z500_30d_unet": fmt(float(rollout["final_day_rmse_unet"]["z500"]), 0),
-        "z500_30d_persistence": fmt(float(rollout["final_day_rmse_persistence"]["z500"]), 0),
-        "bias_min_1dp": fmt(min(biases), 1, signed=True),
-        "bias_max_1dp": fmt(max(biases), 1, signed=True),
-        # Uncertainty
-        "ratio_6h_min": fmt(ratios_first[ratio_min_var], 2),
-        "ratio_6h_min_var": ratio_min_var,
-        "ratio_6h_max": fmt(ratios_first[ratio_max_var], 2),
-        "ratio_6h_max_var": ratio_max_var,
-        "mc_ratio_min": fmt(min(mc_ratios), 2),
-        "mc_ratio_max": fmt(max(mc_ratios), 2),
-        "ext_tail_pct": f"{(1.0 - float(extremes['t2m']['tail_quantile'])) * 100:.0f}",
-        "ext_t2m_pct": f"{float(extremes['t2m']['amplitude_ratio']) * 100:.0f}",
-        "ext_z500_pct": f"{float(extremes['z500']['amplitude_ratio']) * 100:.0f}",
-        "ext_t2m_rmse": fmt(float(extremes["t2m"]["rmse"]), 2),
-        "ext_z500_rmse": fmt(float(extremes["z500"]["rmse"]), 0),
-    }
-
-
-# ---------------------------------------------------------------------------
-# HTML templating
-# ---------------------------------------------------------------------------
 
 
 def render_html(html: str, numbers: dict[str, str], rows: dict[str, str]) -> str:
@@ -354,31 +92,20 @@ def render_html(html: str, numbers: dict[str, str], rows: dict[str, str]) -> str
     return out
 
 
-def _rel(path: Path) -> str:
-    try:
-        return str(path.relative_to(ROOT))
-    except ValueError:
-        return str(path)
-
-
-def read_figures() -> dict[str, bytes]:
-    return {p.name: p.read_bytes() for p in sorted(FIGURES_SRC.iterdir()) if p.is_file()}
-
-
 def build_outputs() -> tuple[str, str, dict[str, bytes]]:
     evaluation = _load("eval.json")
     rollout = _load("rollout.json")
     training = _load("train_summary.json")
-    payload = build_payload(evaluation, rollout)
-    numbers = render_numbers(evaluation, rollout, training)
-    rows = {
-        "rmse": render_rmse_rows(evaluation),
-        "wb2": render_wb2_rows(evaluation),
-        "crps": render_crps_rows(evaluation),
-        "bias": render_bias_rows(rollout),
-    }
+    payload = chart_payload(evaluation, rollout)
+    numbers = inline_numbers(evaluation, rollout, training)
+    rows = table_rows(evaluation, rollout)
     html = render_html(HTML_PATH.read_text(encoding="utf-8"), numbers, rows)
     return render_data_js(payload), html, read_figures()
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
 
 
 def export() -> None:
